@@ -471,3 +471,66 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
   .gc-tienlen .body { justify-content: center; }
 }
 .room-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+
+/* ===== Danh sách bàn ===== */
+.room-item { align-items: flex-start; }
+.room-item .rt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rcode { color: var(--firefly); font-weight: 800; letter-spacing: 1px; }
+.rstate { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(255, 255, 255, .1); color: var(--muted); }
+.is-playing .rstate { background: rgba(74, 222, 128, .18); color: #7ef0a8; }
+.is-playing { border-color: rgba(74, 222, 128, .35); }
+.room-item .meta small { margin-top: 2px; }
+.rbtns { display: flex; flex-direction: column; gap: 6px; }
+
+/* ===== Sticker ===== */
+.stk-toggle { margin-top: 8px; align-self: flex-start; }
+.stickers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.stk {
+  font: inherit; font-weight: 900; font-size: 13px; letter-spacing: .5px; padding: 6px 10px; border-radius: 12px; cursor: pointer;
+  border: 2px solid #fff; color: #1b1b1b; background: var(--firefly); transform: rotate(-2deg); display: inline-block;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .35);
+}
+.stk:nth-child(even) { transform: rotate(2deg); }
+.stk-tatden, .stk-non { background: #9aa3c7; }
+.stk-lixi, .stk-chay { background: var(--red); color: #fff; }
+.stk-ganh, .stk-hoa { background: var(--gold); }
+.stk-bzz { background: repeating-linear-gradient(135deg, #ffd23f 0 10px, #2b2b2b 10px 14px); color: #1b1b1b; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.stk-line .stk { font-size: 16px; margin: 4px 0; cursor: default; }
+
+/* ===== Đóm Ong ===== */
+.mascot {
+  position: fixed; right: 16px; bottom: 18px; z-index: 40; width: 76px; height: 76px; padding: 0; border: 0;
+  background: none; cursor: pointer; animation: hover 3.2s ease-in-out infinite;
+}
+.mascot img {
+  position: relative; z-index: 2; width: 76px; height: 76px; border-radius: 50%;
+  box-shadow: 0 0 18px var(--firefly-soft), 0 0 40px rgba(232, 255, 107, .25);
+}
+.mascot .wing {
+  position: absolute; top: -6px; z-index: 1; width: 34px; height: 22px; border-radius: 50%;
+  background: rgba(255, 255, 255, .75); box-shadow: 0 0 10px rgba(255, 255, 255, .6); animation: flap .12s linear infinite alternate;
+}
+.mascot .w1 { left: 2px; transform-origin: right bottom; }
+.mascot .w2 { right: 2px; transform-origin: left bottom; animation-direction: alternate-reverse; }
+@keyframes flap { from { transform: rotate(-18deg) scaleY(.7); } to { transform: rotate(14deg) scaleY(1); } }
+@keyframes hover { 0%, 100% { transform: translate(0, 0) rotate(-4deg); } 25% { transform: translate(-10px, -12px) rotate(3deg); } 50% { transform: translate(-2px, -4px) rotate(-2deg); } 75% { transform: translate(-14px, -16px) rotate(4deg); } }
+.mascot .bubble {
+  position: absolute; right: 84px; bottom: 30px; width: max-content; max-width: 210px; padding: 8px 12px; border-radius: 14px 14px 2px 14px;
+  background: #fffdf2; color: #1b1b1b; font-weight: 700; font-size: 14px; line-height: 1.35; text-align: left;
+  box-shadow: var(--shadow); opacity: 0; transform: translateY(8px) scale(.9); transition: .25s; pointer-events: none; white-space: normal;
+}
+.mascot.talk .bubble { opacity: 1; transform: none; }
+.mascot.jump { animation: jump .5s ease-out 4; }
+.mascot.sad img { filter: grayscale(.8) brightness(.8); }
+@keyframes jump { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-40px) rotate(-12deg) scale(1.1); } }
+@media (max-width: 520px) { .mascot { right: 10px; bottom: 12px; transform: scale(.85); } }
+@media (max-width: 900px) { .foot { padding-bottom: 110px; } }
+.mascot { right: auto; left: 16px; }
+.mascot .bubble { right: auto; left: 84px; border-radius: 14px 14px 14px 2px; }
+@media (max-width: 520px) { .mascot { right: auto; left: 10px; } }
+@media (max-width: 520px) {
+  .mascot { left: 6px; bottom: 96px; width: 54px; height: 54px; transform: none; }
+  .mascot img { width: 54px; height: 54px; }
+  .mascot .wing { width: 24px; height: 16px; }
+  .mascot .bubble { left: 62px; bottom: 16px; font-size: 13px; max-width: 180px; }
+}

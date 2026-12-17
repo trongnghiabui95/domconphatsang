@@ -13,6 +13,10 @@
     set avatar(v) { localStorage.setItem('dom.avatar', v); },
   };
   const AVATARS = ['✨', '🐐', '🐉', '🧧', '🌸', '🏮', '🎆', '🐱', '🐟', '🍊', '🎋', '🎤'];
+  const STICKERS = {
+    sang: 'SÁNG QUÁ ✨', bzz: 'BZZZ 🐝', tatden: 'TẮT ĐÈN 😭', lixi: 'LÌ XÌ ĐÂU 🧧',
+    ganh: 'GÁNH TEAM 💪', chay: 'CHẠY ĐI CHỜ CHI 🏃', hoa: 'HÒA CẢ LÀNG 🤝', non: 'NON QUÁ 🐣',
+  };
   const REACTS = ['🧧', '🌸', '🎆', '🔥', '😂', '👏', '✨', '🐉'];
   const GAME_DESC = {
     caro: 'Xếp đủ 5 quân liền nhau',
@@ -85,20 +89,33 @@
     if (!b || !requireName()) return;
     emit('create', { gameId: b.dataset.game, name: myName(), avatar: store.avatar }, (r) => enterRoom(r.code));
   };
-  function join(code) {
+  function join(code, watch) {
     if (!requireName()) return;
-    emit('join', { code, name: myName(), avatar: store.avatar }, (r) => enterRoom(r.code));
+    emit('join', { code, name: myName(), avatar: store.avatar, watch: !!watch }, (r) => enterRoom(r.code));
   }
   $('#joinBtn').onclick = () => join($('#codeInput').value.trim());
   $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(e.target.value.trim()); });
   socket.on('rooms', (list) => {
+    list.sort((x, y) => y.playing - x.playing || y.players - x.players);
     $('#roomList').innerHTML = list.length ? list.map((r) => `
-      <div class="room-item"><span class="ri">${r.icon}</span>
-        <div class="meta"><b>${esc(r.gameName)}</b> · ${r.code}<small>Chủ phòng ${esc(r.host)} · ${r.players}/${r.max} người${r.watchers ? ` · ${r.watchers} xem` : ''}${r.playing ? ' · đang chơi' : ''}</small></div>
-        <button class="btn small" data-join="${r.code}">Vào</button></div>`).join('')
-      : '<p class="muted empty">Chưa có phòng nào. Mở một phòng để rủ cả nhà nhé!</p>';
+      <div class="room-item ${r.playing ? 'is-playing' : ''}">
+        <span class="ri">${r.icon}</span>
+        <div class="meta">
+          <div class="rt"><b>${esc(r.gameName)}</b><span class="rcode">#${r.code}</span>
+            <span class="rstate">${r.playing ? '● Đang chơi' : '○ Đang chờ'}</span></div>
+          <small>${r.names.length ? r.names.map(esc).join(', ') : 'Chưa ai ngồi'}</small>
+          <small>${r.players}/${r.max} ghế${r.watchers ? ` · 👀 ${r.watchers} người xem` : ''}</small>
+        </div>
+        <div class="rbtns">
+          <button class="btn ghost small" data-watch="${r.code}">Xem 👀</button>
+          ${r.canSit ? `<button class="btn small" data-join="${r.code}">Vào chơi</button>` : ''}
+        </div></div>`).join('')
+      : '<p class="muted empty">Chưa có bàn nào. Mở một phòng để rủ cả nhà nhé!</p>';
   });
-  $('#roomList').onclick = (e) => { const b = e.target.closest('[data-join]'); if (b) join(b.dataset.join); };
+  $('#roomList').onclick = (e) => {
+    const b = e.target.closest('[data-join],[data-watch]');
+    if (b) join(b.dataset.join || b.dataset.watch, !!b.dataset.watch);
+  };
 
   function enterRoom(code) {
     history.replaceState(null, '', `?room=${code}`);
@@ -184,10 +201,14 @@
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
     log.innerHTML = state.chat.map((c) => c.system
       ? `<div class="sys">✦ ${esc(c.text)}</div>`
+      : c.sticker ? `<div class="stk-line"><span class="who">${esc(c.name)}:</span> <span class="stk stk-${c.sticker}">${STICKERS[c.sticker] || ''}</span></div>`
       : `<div><span class="who">${esc(c.name)}:</span> ${esc(c.text)}</div>`).join('');
     if (atBottom || state.chat.length !== lastChatLen) log.scrollTop = log.scrollHeight;
     lastChatLen = state.chat.length;
   }
+  $('#stickers').innerHTML = Object.entries(STICKERS).map(([k, v]) => `<button class="stk stk-${k}" data-s="${k}">${v}</button>`).join('');
+  $('#stickers').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) emit('sticker', { id: b.dataset.s }); };
+  $('#stkToggle').onclick = () => $('#stickers').classList.toggle('hidden');
   $('#reacts').innerHTML = REACTS.map((r) => `<button data-r="${r}" aria-label="Thả ${r}">${r}</button>`).join('');
   $('#reacts').onclick = (e) => { const b = e.target.closest('[data-r]'); if (b) emit('react', { emoji: b.dataset.r }); };
   $('#chatForm').onsubmit = (e) => {
@@ -230,7 +251,9 @@
     if (prevPhase && prevPhase !== 'ended' && g.phase === 'ended') {
       const won = g.winner === store.pid || (g.result && g.result.winner === store.pid)
         || (g.results && (g.results[store.pid] > 0 || (g.results[store.pid] && g.results[store.pid].net > 0)));
-      if (won) window.burst('🎆');
+      const inGame = (g.players || []).includes(store.pid) || (g.results && store.pid in g.results) || (g.bets && store.pid in g.bets);
+      if (won) { window.burst('🎆'); window.Mascot && window.Mascot.say('win'); }
+      else if (inGame) window.Mascot && window.Mascot.say('lose');
     }
     if ($('#room').classList.contains('hidden')) enterRoom(s.code);
     render();
