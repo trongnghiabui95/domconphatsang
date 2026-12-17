@@ -127,10 +127,20 @@
     const myBets = g.bets[ctx.me] || {};
     const totals = {};
     for (const b of Object.values(g.bets)) for (const [f, v] of Object.entries(b)) totals[f] = (totals[f] || 0) + v;
+    // Hồi hộp: lắc bát ~2 giây, mở bát lộ từng con, rồi mới báo kết quả.
+    const SHAKE = 2.2, DSTEP = 0.6;
+    const since = g.dice && ctx.local.revealAt ? (Date.now() - ctx.local.revealAt) / 1000 : 99;
+    const doneAt = SHAKE + DSTEP * 3 + 0.4;
+    const shaking = since < SHAKE;
+    const revealing = since < doneAt;
+    const anim = (delay) => (since < delay + 1 ? ` reveal" style="animation-delay:${(delay - since).toFixed(2)}s` : '');
+    if (revealing) setTimeout(() => ctx.local.revealAt && ctx.rerender(), Math.max(150, ((shaking ? SHAKE : doneAt) - since) * 1000 + 30));
     const hits = {};
-    for (const d of g.dice || []) hits[d] = (hits[d] || 0) + 1;
+    if (!revealing) for (const d of g.dice || []) hits[d] = (hits[d] || 0) + 1;
     if (g.phase === 'waiting') ctx.status('Chủ phòng làm nhà cái. Bấm <b>Bắt đầu</b> để mọi người đặt cược.');
     else if (g.phase === 'betting') ctx.status(`Ván ${g.round}: đặt cược đi nào! ${ctx.isHost ? 'Xong thì bấm <b>Mở bát</b>.' : 'Chờ chủ phòng mở bát…'}`);
+    else if (shaking) ctx.status('<b>Nhà cái đang lắc bát…</b> 🥣🥣🥣');
+    else if (revealing) ctx.status('<b>Mở bát!</b> 👀');
     else ctx.status(`Kết quả: <b>${g.dice.map((d) => g.faceNames[d]).join(' · ')}</b>`);
     const tiles = g.faces.map((f) => `
       <button class="bc-tile ${hits[f] ? 'hit' : ''}" data-face="${f}" ${g.phase !== 'betting' || !seated ? 'disabled' : ''}>
@@ -138,12 +148,14 @@
         ${myBets[f] ? `<span class="mine">${myBets[f]}</span>` : ''}
         ${totals[f] ? `<span class="all">Cả bàn: ${totals[f]}</span>` : ''}
       </button>`).join('');
-    const dice = g.dice
-      ? `<div class="dice">${g.dice.map((d) => `<div class="die ${ctx.local.justRolled ? 'roll' : ''}">${FACE_EMOJI[d]}</div>`).join('')}</div>`
+    const dice = g.dice && shaking
+      ? '<div class="bowl shaking">Lắc lắc lắc… 🥣</div>'
+      : g.dice
+      ? `<div class="dice">${g.dice.map((d, i) => `<div class="die${anim(SHAKE + DSTEP * i)}">${FACE_EMOJI[d]}</div>`).join('')}</div>`
       : `<div class="bowl">${g.phase === 'betting' ? 'Bát úp 🥣' : 'Chờ ván mới'}</div>`;
     let results = '';
-    if (g.results) {
-      results = '<div class="result-box"><h4>Kết quả ván</h4>' + Object.entries(g.results)
+    if (g.results && !revealing) {
+      results = '<div class="result-box reveal"><h4>Kết quả ván</h4>' + Object.entries(g.results)
         .map(([p, n]) => `<div>${esc(ctx.name(p))}: <b class="${resCls(n)}">${xu(n)}</b></div>`).join('') + '</div>';
     }
     area.innerHTML = `
@@ -154,8 +166,7 @@
         <div class="actions"><button class="btn ghost small" data-clear>Xóa cược của tôi</button>
         ${ctx.isHost ? '<button class="btn red" data-roll>Mở bát 🥣</button>' : ''}</div>` : ''}
       ${!seated ? '<p class="muted" style="text-align:center">Bạn đang xem. Bấm "Ngồi vào bàn" để chơi.</p>' : ''}
-      ${g.history.length ? `<div class="history">${g.history.map((h) => `<span>${h.map((d) => g.faceNames[d]).join('-')}</span>`).join('')}</div>` : ''}`;
-    ctx.local.justRolled = false;
+      ${g.history.length ? `<div class="history">${(revealing ? g.history.slice(1) : g.history).map((h) => `<span>${h.map((d) => g.faceNames[d]).join('-')}</span>`).join('')}</div>` : ''}`;
     area.onclick = (e) => {
       const t = e.target.closest('[data-face],[data-chip],[data-clear],[data-roll]');
       if (!t || t.disabled) return;
@@ -172,22 +183,29 @@
       area.innerHTML = '<p class="muted" style="text-align:center;padding:50px 10px">Xì bàn &gt; Xì dách &gt; Ngũ linh &gt; điểm. Đủ 16 điểm mới được dằn, quá 21 là quắc.</p>';
       return;
     }
+    // Lật bài từ từ: nhà cái lật từng lá, rồi mới hiện điểm và tiền thắng thua.
+    const since = g.phase === 'ended' && ctx.local.revealAt ? (Date.now() - ctx.local.revealAt) / 1000 : 99;
+    const STEP = 0.7;
+    const nDealer = g.dealer.cards.length;
+    const afterDealer = STEP * nDealer + 0.4;
+    const anim = (delay) => (since < delay + 1 ? ` reveal" style="animation-delay:${(delay - since).toFixed(2)}s` : '');
     const inGame = (g.players || []).includes(ctx.me);
     if (g.phase === 'betting') ctx.status(`Đặt cược rồi chờ ${ctx.isHost ? 'bạn bấm <b>Chia bài</b>' : 'chủ phòng chia bài'}.`);
     else if (g.phase === 'playing') ctx.status(g.turn === ctx.me ? '<b>Tới lượt bạn:</b> rút thêm hay dằn?' : `Lượt của <b>${esc(ctx.name(g.turn))}</b>`);
-    else ctx.status('Nhà cái đã lật bài. Chủ phòng bấm <b>Ván mới</b> để chơi tiếp.');
-    const dealer = `<div class="seat" style="margin:0 auto 6px;max-width:360px"><div class="nm">🏮 Nhà cái</div>
-      <div class="hand overlap">${g.dealer.cards.map((c) => cardHTML(c, 'sm')).join('')}</div>
-      ${g.dealer.info ? `<div class="sub2">${esc(g.dealer.info)}</div>` : ''}</div>`;
-    const seats = (g.players || []).map((p) => {
+    else ctx.status(since < afterDealer ? '<b>Nhà cái đang lật bài…</b> 🥁' : 'Nhà cái đã lật bài. Chủ phòng bấm <b>Ván mới</b> để chơi tiếp.');
+    if (since < afterDealer + 3) setTimeout(() => ctx.local.revealAt && ctx.rerender(), Math.max(200, (afterDealer - since) * 1000 + 50));
+    const dealer = `<div class="seat dealer-seat" style="margin:0 auto 6px;max-width:360px"><div class="nm">🏮 Nhà cái</div>
+      <div class="hand overlap">${g.dealer.cards.map((c, i) => cardHTML(c, 'sm' + (i > 0 ? anim(STEP * i) : ''))).join('')}</div>
+      ${g.dealer.info ? `<div class="sub2 big-info${anim(afterDealer - 0.3)}">${esc(g.dealer.info)}</div>` : ''}</div>`;
+    const seats = (g.players || []).map((p, idx) => {
       const h = g.hands[p];
       const r = g.results && g.results[p];
       return `<div class="seat ${g.turn === p ? 'turn' : ''}">
         <div class="nm">${esc(ctx.name(p))}${p === ctx.me ? ' (bạn)' : ''}</div>
         <div class="sub2">Cược: ${g.bets[p] ? g.bets[p] + ' xu' : 'chưa đặt'}</div>
-        ${h ? `<div class="hand overlap">${h.cards.map((c) => cardHTML(c, 'sm')).join('')}</div>` : ''}
-        ${h && h.info ? `<div class="sub2">${esc(h.info)}</div>` : ''}
-        ${r ? `<div class="res ${resCls(r.net)}">${xu(r.net)}</div>` : g.status[p] === 'stand' && g.phase === 'playing' ? '<div class="sub2">Đã dằn</div>' : ''}
+        ${h ? `<div class="hand overlap">${h.cards.map((c) => cardHTML(c, 'sm' + (p !== ctx.me ? anim(afterDealer + idx * 0.35) : ''))).join('')}</div>` : ''}
+        ${h && h.info ? `<div class="sub2${p !== ctx.me ? anim(afterDealer + idx * 0.35 + 0.2) : ''}">${esc(h.info)}</div>` : ''}
+        ${r ? `<div class="res ${resCls(r.net)}${anim(afterDealer + idx * 0.35 + 0.4)}">${xu(r.net)}</div>` : g.status[p] === 'stand' && g.phase === 'playing' ? '<div class="sub2">Đã dằn</div>' : ''}
       </div>`;
     }).join('');
     let mine = '';
