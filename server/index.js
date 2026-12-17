@@ -4,7 +4,7 @@ const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
 const { Room, GAMES, cleanName } = require('./rooms');
-const STICKERS = ['sang', 'bzz', 'tatden', 'lixi', 'ganh', 'chay', 'hoa', 'non'];
+const STICKERS = ['sang', 'bzz', 'tatden', 'lixi', 'ganh', 'chay', 'hoa', 'non', 'tinhtu', 'emgi', 'songgio', 'bacphan', 'thienly'];
 
 function createServer() {
   const app = express();

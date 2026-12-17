@@ -16,7 +16,10 @@
   const STICKERS = {
     sang: 'SÁNG QUÁ ✨', bzz: 'BZZZ 🐝', tatden: 'TẮT ĐÈN 😭', lixi: 'LÌ XÌ ĐÂU 🧧',
     ganh: 'GÁNH TEAM 💪', chay: 'CHẠY ĐI CHỜ CHI 🏃', hoa: 'HÒA CẢ LÀNG 🤝', non: 'NON QUÁ 🐣',
+    tinhtu: 'TINH TÚ J97 ⭐', emgi: 'EM GÌ ƠI 👋', songgio: 'SÓNG GIÓ 🌊', bacphan: 'BẠC PHẬN 😭', thienly: 'THIÊN LÝ ƠI 🏞️',
   };
+  // Tên bàn đặt theo tên các bài hát của Jack – J97.
+  const TABLE_NAMES = ['Hồng Nhan', 'Bạc Phận', 'Sóng Gió', 'Em Gì Ơi', 'Hoa Hải Đường', 'Đom Đóm', 'Thiên Lý Ơi', 'Là 1 Thằng Con Trai', 'Ngôi Sao Cô Đơn', 'Trạm Dừng Chân'];
   const REACTS = ['🧧', '🌸', '🎆', '🔥', '😂', '👏', '✨', '🐉'];
   const GAME_DESC = {
     caro: 'Xếp đủ 5 quân liền nhau',
@@ -93,6 +96,11 @@
     }).join('');
   }
   socket.on('games', (list) => { games = list; drawGames(); });
+  $('#sky').onclick = () => {
+    const sky = $('#sky');
+    sky.classList.remove('wish'); void sky.offsetWidth; sky.classList.add('wish');
+    window.Mascot && window.Mascot.say('sky');
+  };
   $('#gameGrid').onclick = (e) => {
     const b = e.target.closest('[data-game]');
     if (b && requireName()) openLobby(b.dataset.game);
@@ -119,7 +127,7 @@
       <div class="room-item table-item ${r.playing ? 'is-playing' : ''}">
         <span class="ri">${i + 1}</span>
         <div class="meta">
-          <div class="rt"><b>Bàn ${i + 1}</b><span class="rstate">${r.playing ? '● Đang chơi' : '○ Đang chờ người'}</span></div>
+          <div class="rt"><b>Bàn ${TABLE_NAMES[i % TABLE_NAMES.length]}${i >= TABLE_NAMES.length ? ' ' + (Math.floor(i / TABLE_NAMES.length) + 1) : ''}</b><span class="rstate">${r.playing ? '● Đang chơi' : '○ Đang chờ người'}</span></div>
           <div class="seats-mini">${Array.from({ length: r.max }, (_, k) => `<span class="${k < r.names.length ? 'on' : ''}">${k < r.names.length ? esc(r.names[k]) : 'Trống'}</span>`).join('')}</div>
           <small>Chủ bàn ${esc(r.host)}${r.watchers ? ` · 👀 ${r.watchers} người xem` : ''}</small>
         </div>
@@ -216,6 +224,8 @@
     const g = state.game;
     const turn = g.turn;
     const sorted = state.members.slice().sort((a, b) => (b.seat - a.seat));
+    const top = Math.max(...state.members.map((m) => m.coins));
+    const starId = top > 1000 && state.members.filter((m) => m.coins === top).length === 1 ? state.members.find((m) => m.coins === top).id : null;
     $('#memberList').innerHTML = sorted.map((m) => `
       <li class="${m.id === turn ? 'turn' : ''} ${m.connected ? '' : 'off'}">
         <span class="av">${esc(m.avatar || '✨')}</span>
@@ -223,6 +233,7 @@
         ${m.id === state.hostId ? '<span class="tag host">Chủ</span>' : ''}
         ${m.isBot ? '<span class="tag">Máy</span>' : m.autoBot ? '<span class="tag">Máy đánh thay</span>' : ''}
         ${!m.seat ? '<span class="tag">Xem</span>' : ''}
+        ${m.id === starId ? '<span class="tag star" title="Giàu xu nhất phòng">⭐ Tinh tú</span>' : ''}
         <span class="xu">${m.coins.toLocaleString('vi-VN')}</span>
         ${ctx.isHost && m.id !== store.pid && (g.phase === 'waiting' || g.phase === 'ended') ? `<button class="kick" data-kick="${m.id}" title="Mời ra">✕</button>` : ''}
       </li>`).join('');

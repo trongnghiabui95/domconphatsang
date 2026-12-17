@@ -554,3 +554,22 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
 .empty-table span { font-size: 36px; color: var(--firefly); text-shadow: 0 0 12px var(--firefly); }
 .empty-table:hover { background: rgba(232, 255, 107, .1); }
 .foot-brand { color: var(--firefly); font-size: 14px; text-shadow: 0 0 10px var(--firefly-soft); }
+
+/* ===== Chòm sao J97 ===== */
+.sky {
+  position: relative; display: block; margin: 16px auto 4px; width: min(100%, 460px); padding: 10px 14px 12px; cursor: pointer;
+  background: radial-gradient(ellipse at 50% 40%, rgba(40, 52, 120, .55), rgba(8, 10, 30, .6)); border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 20px; color: var(--text); font: inherit; overflow: hidden;
+}
+.sky svg { width: 100%; height: auto; display: block; }
+.sky .ln { fill: none; stroke: rgba(232, 255, 107, .55); stroke-width: 1.4; stroke-dasharray: 4 3; filter: drop-shadow(0 0 3px rgba(232, 255, 107, .8)); }
+.sky .st { fill: #fffbe0; filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 8px var(--firefly)); animation: twinkle 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes twinkle { 50% { opacity: .35; transform: scale(.6); } }
+.sky-cap { display: block; margin-top: 6px; font-size: 14px; font-style: italic; color: #fff6c8; text-shadow: 0 0 10px rgba(255, 246, 200, .6); }
+.shoot {
+  position: absolute; top: 10px; left: -40%; width: 90px; height: 2px; border-radius: 2px; opacity: 0;
+  background: linear-gradient(90deg, transparent, #fff); box-shadow: 0 0 8px #fff; transform: rotate(18deg);
+}
+.sky.wish .shoot { animation: shoot 1s ease-out; }
+@keyframes shoot { 0% { left: -30%; top: 6px; opacity: 1; } 100% { left: 110%; top: 70px; opacity: 0; } }
+.members .tag.star { background: linear-gradient(90deg, var(--firefly), var(--gold)); color: var(--night); font-weight: 800; }
