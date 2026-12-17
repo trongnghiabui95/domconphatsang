@@ -49,13 +49,13 @@ class Room {
   }
   playing() { return this.game.phase !== 'waiting' && this.game.phase !== 'ended'; }
 
-  join(pid, name, avatar) {
+  join(pid, name, avatar, watch = false) {
     let m = this.member(pid);
     if (m) {
       m.connected = true; m.name = cleanName(name) || m.name; m.avatar = avatar || m.avatar;
     } else {
       if (this.members.length >= ROOM_LIMIT) throw new Error('Phòng đã đầy');
-      const seatFree = this.seats().length < this.meta.maxPlayers && !this.playing();
+      const seatFree = !watch && this.seats().length < this.meta.maxPlayers && !this.playing();
       m = { id: pid, name: cleanName(name), coins: START_COINS, isBot: false, connected: true, seat: seatFree, avatar };
       this.members.push(m);
       this.log(`${m.name} vào phòng${m.seat ? '' : ' (đang xem)'}`);
@@ -172,6 +172,9 @@ class Room {
       code: this.code, gameId: this.gameId, gameName: this.meta.name, icon: this.meta.icon,
       players: this.seats().length, max: this.meta.maxPlayers, watchers: this.members.length - this.seats().length,
       host: this.nameOf(this.hostId), playing: this.playing(),
+      names: this.seats().map((m) => m.name).slice(0, 8),
+      createdAt: this.createdAt,
+      canSit: !this.playing() && this.seats().length < this.meta.maxPlayers,
     };
   }
 

@@ -4,6 +4,7 @@ const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
 const { Room, GAMES, cleanName } = require('./rooms');
+const STICKERS = ['sang', 'bzz', 'tatden', 'lixi', 'ganh', 'chay', 'hoa', 'non', 'tinhtu', 'emgi', 'songgio', 'bacphan', 'thienly'];
 
 function createServer() {
   const app = express();
@@ -95,11 +96,11 @@ function createServer() {
       return { code };
     }));
 
-    socket.on('join', handler(({ code, name, avatar }) => {
+    socket.on('join', handler(({ code, name, avatar, watch }) => {
       const room = rooms.get(String(code || '').trim());
       if (!room) throw new Error('Không tìm thấy phòng này');
       if (socket.data.room !== room.code) leaveCurrent();
-      room.join(pid, cleanName(name), String(avatar || '').slice(0, 8));
+      room.join(pid, cleanName(name), String(avatar || '').slice(0, 8), !!watch);
       socket.join(`room:${room.code}`);
       socket.data.room = room.code;
       pushRoom(room);
@@ -125,6 +126,10 @@ function createServer() {
       const text = String(p.text || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 200);
       if (!text) return;
       room.pushChat({ pid, name: room.nameOf(pid), text });
+    }));
+    socket.on('sticker', roomCmd((room, p) => {
+      if (!STICKERS.includes(p.id)) throw new Error('Không có sticker này');
+      room.pushChat({ pid, name: room.nameOf(pid), sticker: p.id });
     }));
     socket.on('react', handler(({ emoji }) => {
       const room = currentRoom();
