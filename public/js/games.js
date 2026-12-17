@@ -15,6 +15,8 @@
   const resCls = (n) => (n > 0 ? 'win' : n < 0 ? 'lose' : '');
 
   /* ---------------- Caro ---------------- */
+  const MARK_X = '<svg viewBox="0 0 20 20"><path d="M4 4L16 16M16 4L4 16" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg>';
+  const MARK_O = '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="3.4"/></svg>';
   function caro(area, g, ctx) {
     const [p0, p1] = g.players || [];
     if (g.phase === 'waiting') {
@@ -30,10 +32,10 @@
       const v = g.board[r][c];
       const last = g.last && g.last[0] === r && g.last[1] === c;
       const cls = [v === 0 ? 'x' : v === 1 ? 'o' : '', last ? 'last' : '', wl.has(r * 100 + c) ? 'wl' : ''].join(' ');
-      cells += `<button class="${cls}" data-r="${r}" data-c="${c}" ${v !== null || !myTurn ? 'disabled' : ''} aria-label="Hàng ${r + 1} cột ${c + 1}">${v === 0 ? '✕' : v === 1 ? '◯' : ''}</button>`;
+      cells += `<button class="${cls}" data-r="${r}" data-c="${c}" ${v !== null || !myTurn ? 'disabled' : ''} aria-label="Hàng ${r + 1} cột ${c + 1}${v === 0 ? ', X' : v === 1 ? ', O' : ''}">${v === 0 ? MARK_X : v === 1 ? MARK_O : ''}</button>`;
     }
     area.innerHTML = `
-      <div class="vs"><span class="${g.turn === p0 ? 'on' : ''}">✕ ${esc(ctx.name(p0))}</span><span>vs</span><span class="${g.turn === p1 ? 'on' : ''}">◯ ${esc(ctx.name(p1))}</span></div>
+      <div class="vs"><span class="${g.turn === p0 ? 'on' : ''}"><i class="vs-x">${MARK_X}</i> ${esc(ctx.name(p0))}</span><span>vs</span><span class="${g.turn === p1 ? 'on' : ''}"><i class="vs-o">${MARK_O}</i> ${esc(ctx.name(p1))}</span></div>
       <div class="caro" style="grid-template-columns:repeat(${g.size},1fr)">${cells}</div>
       ${g.phase === 'playing' && (g.players || []).includes(ctx.me) ? '<div class="actions"><button class="btn ghost small" data-resign>Xin thua</button></div>' : ''}`;
     area.querySelector('.caro').onclick = (e) => {
