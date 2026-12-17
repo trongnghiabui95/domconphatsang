@@ -173,6 +173,7 @@ class Room {
       players: this.seats().length, max: this.meta.maxPlayers, watchers: this.members.length - this.seats().length,
       host: this.nameOf(this.hostId), playing: this.playing(),
       names: this.seats().map((m) => m.name).slice(0, 8),
+      createdAt: this.createdAt,
       canSit: !this.playing() && this.seats().length < this.meta.maxPlayers,
     };
   }

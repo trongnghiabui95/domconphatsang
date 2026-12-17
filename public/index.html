@@ -57,8 +57,8 @@
         <h1><span class="h-small">Sân chơi Tết của</span><span class="h-big">Đom Đóm</span></h1>
         <p class="sub">Rủ cả nhà vào chung một phòng, chơi ngay trên điện thoại. Mỗi người được lì xì <b>1.000 xu</b> ảo.</p>
         <ol class="steps" aria-label="Cách chơi chung">
-          <li><i>1</i><span>Chọn trò,<br>tạo phòng</span></li>
-          <li><i>2</i><span>Gửi mã<br>cho bạn bè</span></li>
+          <li><i>1</i><span>Nhập tên,<br>chọn trò</span></li>
+          <li><i>2</i><span>Chọn bàn<br>còn ghế trống</span></li>
           <li><i>3</i><span>Cả nhà<br>chơi chung</span></li>
         </ol>
       </div>
@@ -71,27 +71,34 @@
           </label>
           <div class="avatars" id="avatarPick" role="radiogroup" aria-label="Chọn hình đại diện"></div>
         </div>
-
-        <div class="panel join-card">
-          <div class="join-head"><span class="env">🧧</span><div><b>Có mã phòng?</b><small>Nhập 4 số bạn bè gửi</small></div></div>
-          <div class="join-row">
-            <input id="codeInput" class="code-input" inputmode="numeric" maxlength="4" placeholder="• • • •" aria-label="Mã phòng" />
-            <button class="btn gold" id="joinBtn">Vào phòng</button>
-          </div>
-        </div>
       </div>
 
-      <h2 class="section-title"><span>✦</span> Chọn trò để mở phòng</h2>
+      <h2 class="section-title"><span>✦</span> Chọn trò, chọn bàn là chơi</h2>
       <div class="game-grid" id="gameGrid"></div>
 
-      <h2 class="section-title"><span class="live"></span> Phòng đang mở</h2>
-      <div id="roomList" class="room-list"><p class="muted empty">Chưa có phòng nào. Mở một phòng để rủ cả nhà nhé!</p></div>
+    </section>
+
+    <!-- Danh sách bàn của một trò -->
+    <section id="lobby" class="screen hidden">
+      <div class="room-bar">
+        <button class="btn ghost small" id="lobbyBack">← Trang chủ</button>
+        <div class="room-title"><span id="lobbyIcon"></span> <b id="lobbyName"></b></div>
+        <span></span>
+      </div>
+      <div class="lobby-head panel">
+        <div><b id="lobbyStats">Đang tải bàn…</b><small id="lobbyHint"></small></div>
+        <div class="lobby-btns">
+          <button class="btn gold" id="quickBtn">⚡ Vào nhanh</button>
+          <button class="btn ghost" id="newTableBtn">+ Mở bàn mới</button>
+        </div>
+      </div>
+      <div id="tableList" class="room-list"></div>
     </section>
 
     <!-- Phòng chơi -->
     <section id="room" class="screen hidden">
       <div class="room-bar">
-        <button class="btn ghost small" id="leaveBtn">← Sảnh</button>
+        <button class="btn ghost small" id="leaveBtn">← Danh sách bàn</button>
         <div class="room-title"><span id="roomIcon"></span> <b id="roomName"></b> · Phòng <b id="roomCode" class="code"></b></div>
         <button class="btn ghost small" id="shareBtn">Mời bạn 🔗</button>
       </div>

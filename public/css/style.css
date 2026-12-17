@@ -534,3 +534,22 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
   .mascot .wing { width: 24px; height: 16px; }
   .mascot .bubble { left: 62px; bottom: 16px; font-size: 13px; max-width: 180px; }
 }
+
+/* ===== Danh sách bàn theo trò ===== */
+.home-grid { grid-template-columns: minmax(0, 1fr); max-width: 720px; margin-left: auto; margin-right: auto; }
+.live-pill { background: rgba(74, 222, 128, .22); color: #9af5bd; }
+.lobby-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.lobby-head b { display: block; font-size: 17px; color: var(--firefly); }
+.lobby-head small { color: var(--muted); }
+.lobby-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.table-item .ri { font-weight: 900; color: var(--gold); font-size: 18px; }
+.seats-mini { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+.seats-mini span { font-size: 12px; padding: 2px 8px; border-radius: 8px; border: 1px dashed rgba(255, 255, 255, .2); color: var(--muted); }
+.seats-mini span.on { border-style: solid; border-color: var(--firefly-soft); color: var(--text); background: rgba(232, 255, 107, .1); }
+.empty-table {
+  grid-column: 1 / -1; font: inherit; color: var(--text); cursor: pointer; padding: 28px; border-radius: 18px;
+  border: 2px dashed var(--firefly-soft); background: rgba(232, 255, 107, .05); font-size: 17px; font-weight: 700;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.empty-table span { font-size: 36px; color: var(--firefly); text-shadow: 0 0 12px var(--firefly); }
+.empty-table:hover { background: rgba(232, 255, 107, .1); }

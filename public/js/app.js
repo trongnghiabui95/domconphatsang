@@ -75,61 +75,100 @@
     tienlen: fan(['15s', '15c', '15d', '15h']),
   };
   const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người' };
-  socket.on('games', (list) => {
-    games = list;
-    $('#gameGrid').innerHTML = list.map((g) => `
+  let allRooms = [];
+  let lobbyGame = null;
+  const show = (id) => ['#home', '#lobby', '#room'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
+  const roomsOf = (gid) => allRooms.filter((r) => r.gameId === gid).sort((x, y) => x.createdAt - y.createdAt);
+
+  function drawGames() {
+    $('#gameGrid').innerHTML = games.map((g) => {
+      const rs = roomsOf(g.id);
+      const people = rs.reduce((t, r) => t + r.players + r.watchers, 0);
+      return `
       <button class="game-card gc-${g.id}" data-game="${g.id}">
         <div class="art">${GAME_ART[g.id] || g.icon}</div>
         <div class="body"><b>${esc(g.name)}</b><small>${GAME_DESC[g.id] || ''}</small>
-          <div class="foot2"><span class="pill">👥 ${PLAYERS[g.id] || ''}</span><span class="go">Mở phòng →</span></div></div>
-      </button>`).join('');
-  });
+          <div class="foot2"><span class="pill ${rs.length ? 'live-pill' : ''}">${rs.length ? `● ${rs.length} bàn · ${people} người` : `👥 ${PLAYERS[g.id] || ''}`}</span><span class="go">Xem bàn →</span></div></div>
+      </button>`;
+    }).join('');
+  }
+  socket.on('games', (list) => { games = list; drawGames(); });
   $('#gameGrid').onclick = (e) => {
     const b = e.target.closest('[data-game]');
-    if (!b || !requireName()) return;
-    emit('create', { gameId: b.dataset.game, name: myName(), avatar: store.avatar }, (r) => enterRoom(r.code));
+    if (b && requireName()) openLobby(b.dataset.game);
   };
+
+  function openLobby(gid) {
+    lobbyGame = gid;
+    history.replaceState(null, '', `?game=${gid}`);
+    show('#lobby');
+    window.scrollTo(0, 0);
+    drawLobby();
+  }
+  function drawLobby() {
+    if (!lobbyGame) return;
+    const g = games.find((x) => x.id === lobbyGame);
+    if (!g) return;
+    $('#lobbyIcon').textContent = g.icon;
+    $('#lobbyName').textContent = g.name;
+    const rs = roomsOf(lobbyGame);
+    const free = rs.filter((r) => r.canSit).length;
+    $('#lobbyStats').textContent = rs.length ? `${rs.length} bàn · ${free} bàn còn ghế trống` : 'Chưa có bàn nào';
+    $('#lobbyHint').textContent = rs.length ? 'Chọn một bàn để ngồi chơi, hoặc vào xem người khác chơi.' : 'Mở bàn đầu tiên, người khác vào là thấy bàn của bạn ngay.';
+    $('#tableList').innerHTML = rs.length ? rs.map((r, i) => `
+      <div class="room-item table-item ${r.playing ? 'is-playing' : ''}">
+        <span class="ri">${i + 1}</span>
+        <div class="meta">
+          <div class="rt"><b>Bàn ${i + 1}</b><span class="rstate">${r.playing ? '● Đang chơi' : '○ Đang chờ người'}</span></div>
+          <div class="seats-mini">${Array.from({ length: r.max }, (_, k) => `<span class="${k < r.names.length ? 'on' : ''}">${k < r.names.length ? esc(r.names[k]) : 'Trống'}</span>`).join('')}</div>
+          <small>Chủ bàn ${esc(r.host)}${r.watchers ? ` · 👀 ${r.watchers} người xem` : ''}</small>
+        </div>
+        <div class="rbtns">
+          ${r.canSit ? `<button class="btn small" data-join="${r.code}">Ngồi chơi</button>` : ''}
+          <button class="btn ghost small" data-watch="${r.code}">Xem 👀</button>
+        </div></div>`).join('')
+      : `<button class="empty-table" id="emptyNew"><span>＋</span>Mở bàn ${esc(g.name)} đầu tiên</button>`;
+  }
+  function createTable() {
+    if (!requireName()) return;
+    emit('create', { gameId: lobbyGame, name: myName(), avatar: store.avatar }, (r) => enterRoom(r.code));
+  }
+  $('#newTableBtn').onclick = createTable;
+  $('#quickBtn').onclick = () => {
+    const r = roomsOf(lobbyGame).find((x) => x.canSit);
+    if (r) join(r.code); else createTable();
+  };
+  $('#tableList').onclick = (e) => {
+    if (e.target.closest('#emptyNew')) return createTable();
+    const b = e.target.closest('[data-join],[data-watch]');
+    if (b) join(b.dataset.join || b.dataset.watch, !!b.dataset.watch);
+  };
+  $('#lobbyBack').onclick = () => backHome();
+
   function join(code, watch) {
     if (!requireName()) return;
     emit('join', { code, name: myName(), avatar: store.avatar, watch: !!watch }, (r) => enterRoom(r.code));
   }
-  $('#joinBtn').onclick = () => join($('#codeInput').value.trim());
-  $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(e.target.value.trim()); });
-  socket.on('rooms', (list) => {
-    list.sort((x, y) => y.playing - x.playing || y.players - x.players);
-    $('#roomList').innerHTML = list.length ? list.map((r) => `
-      <div class="room-item ${r.playing ? 'is-playing' : ''}">
-        <span class="ri">${r.icon}</span>
-        <div class="meta">
-          <div class="rt"><b>${esc(r.gameName)}</b><span class="rcode">#${r.code}</span>
-            <span class="rstate">${r.playing ? '● Đang chơi' : '○ Đang chờ'}</span></div>
-          <small>${r.names.length ? r.names.map(esc).join(', ') : 'Chưa ai ngồi'}</small>
-          <small>${r.players}/${r.max} ghế${r.watchers ? ` · 👀 ${r.watchers} người xem` : ''}</small>
-        </div>
-        <div class="rbtns">
-          <button class="btn ghost small" data-watch="${r.code}">Xem 👀</button>
-          ${r.canSit ? `<button class="btn small" data-join="${r.code}">Vào chơi</button>` : ''}
-        </div></div>`).join('')
-      : '<p class="muted empty">Chưa có bàn nào. Mở một phòng để rủ cả nhà nhé!</p>';
-  });
-  $('#roomList').onclick = (e) => {
-    const b = e.target.closest('[data-join],[data-watch]');
-    if (b) join(b.dataset.join || b.dataset.watch, !!b.dataset.watch);
-  };
+  socket.on('rooms', (list) => { allRooms = list; drawGames(); drawLobby(); });
 
   function enterRoom(code) {
     history.replaceState(null, '', `?room=${code}`);
-    $('#home').classList.add('hidden');
-    $('#room').classList.remove('hidden');
+    show('#room');
   }
   function backHome() {
     state = null;
+    lobbyGame = null;
     history.replaceState(null, '', location.pathname);
-    $('#room').classList.add('hidden');
-    $('#home').classList.remove('hidden');
+    show('#home');
     $('#meBox').innerHTML = '';
   }
-  $('#leaveBtn').onclick = () => emit('leave', {}, backHome);
+  function backToLobby() {
+    const gid = state && state.gameId;
+    state = null;
+    $('#meBox').innerHTML = '';
+    if (gid) openLobby(gid); else backHome();
+  }
+  $('#leaveBtn').onclick = () => emit('leave', {}, backToLobby);
   $('#homeLink').onclick = (e) => { if (state) { e.preventDefault(); emit('leave', {}, backHome); } };
   $('#shareBtn').onclick = async () => {
     const url = `${location.origin}${location.pathname}?room=${state.code}`;
@@ -256,6 +295,7 @@
       else if (inGame) window.Mascot && window.Mascot.say('lose');
     }
     if ($('#room').classList.contains('hidden')) enterRoom(s.code);
+    lobbyGame = null;
     render();
   });
 
@@ -263,11 +303,13 @@
     // Tự vào lại phòng khi mở link mời hoặc khi rớt mạng.
     const code = (state && state.code) || new URLSearchParams(location.search).get('room');
     if (code && /^\d{4}$/.test(code)) {
-      if (!store.name) { $('#codeInput').value = code; toast('Nhập tên rồi bấm "Vào phòng" nhé!'); return; }
+      if (!store.name) { toast('Nhập tên rồi chọn trò để vào bàn nhé!'); return; }
       socket.emit('join', { code, name: store.name, avatar: store.avatar }, (r) => {
         if (!r.ok) { toast(r.error); backHome(); }
       });
     }
   });
+  const startGame = new URLSearchParams(location.search).get('game');
+  if (startGame && store.name) socket.once('games', () => openLobby(startGame));
   socket.on('disconnect', () => toast('Mất kết nối, đang nối lại…'));
 })();
