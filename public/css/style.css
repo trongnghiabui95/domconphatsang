@@ -596,3 +596,10 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
   80% { transform: translate(-50%, -50%) scale(1) rotate(0); opacity: 1; }
   100% { transform: translate(-50%, -60%) scale(.9); opacity: 0; }
 }
+
+/* ===== Nút âm thanh ===== */
+.top-right { display: flex; align-items: center; gap: 10px; }
+.sound-box { display: flex; gap: 6px; }
+.snd { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .06); font-size: 17px; cursor: pointer; }
+.snd.on { border-color: var(--firefly); box-shadow: 0 0 12px var(--firefly-soft); }
+@media (max-width: 520px) { .top-right { width: 100%; justify-content: space-between; } }

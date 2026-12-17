@@ -45,7 +45,8 @@
     // Nhìn lên bầu trời, vì tinh tú mang tên J97
     tinhtu: wrap(bg('#2a3580', '#0b1026') +
       '<polyline points="18,18 30,18 24,18 24,40 18,46 12,42" fill="none" stroke="#e8ff6b" stroke-width="1.5" stroke-dasharray="3 2"/>' +
-      '<polyline points="48,20 56,16 62,24 56,32 48,30 46,24 48,20 M62,24 60,42 54,48" fill="none" stroke="#e8ff6b" stroke-width="1.5" stroke-dasharray="3 2"/>' +
+      '<polyline points="48,20 56,16 62,24 56,32 48,30 46,24 48,20" fill="none" stroke="#e8ff6b" stroke-width="1.5" stroke-dasharray="3 2"/>' +
+      '<polyline points="62,24 60,42 54,48" fill="none" stroke="#e8ff6b" stroke-width="1.5" stroke-dasharray="3 2"/>' +
       '<polyline points="74,18 92,18 82,46" fill="none" stroke="#e8ff6b" stroke-width="1.5" stroke-dasharray="3 2"/>' +
       star(18, 18, 3) + star(30, 18, 3) + star(12, 42, 4) + star(56, 16, 4) + star(54, 48, 3) + star(92, 18, 5) + star(82, 46, 3) + star(108, 30, 2) +
       dom({ x: 66, y: 82, s: .62, mood: 'star', arms: 'point' })),

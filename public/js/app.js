@@ -21,6 +21,7 @@
   // Tên bàn đặt theo tên các bài hát của Jack – J97.
   const TABLE_NAMES = ['Hồng Nhan', 'Bạc Phận', 'Sóng Gió', 'Em Gì Ơi', 'Hoa Hải Đường', 'Đom Đóm', 'Thiên Lý Ơi', 'Là 1 Thằng Con Trai', 'Ngôi Sao Cô Đơn', 'Trạm Dừng Chân'];
   const { ART, CAPTION } = window.StickerArt;
+  const snd = (n) => window.Sound && window.Sound.play(n);
   function popup(kind) {
     const el = document.createElement('div');
     el.className = 'popup-art ' + kind;
@@ -50,7 +51,7 @@
   }
   function emit(ev, payload, onOk) {
     socket.emit(ev, payload, (res) => {
-      if (!res || !res.ok) toast(res ? res.error : 'Mất kết nối');
+      if (!res || !res.ok) { toast(res ? res.error : 'Mất kết nối'); snd('error'); }
       else if (onOk) onOk(res);
     });
   }
@@ -297,7 +298,33 @@
     window.GameUI[state.gameId]($('#gameArea'), state.game, ctx);
   }
 
+    // Phát tiếng động theo thay đổi trạng thái trò chơi.
+  function sounds(prev, s) {
+    if (!prev || prev.code !== s.code) return;
+    const a = prev.game, b = s.game;
+    const lastChat = s.chat[s.chat.length - 1], prevChat = prev.chat[prev.chat.length - 1];
+    if (lastChat && (!prevChat || lastChat.t !== prevChat.t) && lastChat.sticker) snd('pop');
+    if (a.phase !== b.phase && (b.phase === 'playing' || b.phase === 'betting')) snd(s.gameId === 'tienlen' || s.gameId === 'xidach' ? 'deal' : 'click');
+    switch (s.gameId) {
+      case 'caro': if (JSON.stringify(a.last) !== JSON.stringify(b.last) && b.last) snd('stone'); break;
+      case 'cotuong': if (JSON.stringify(a.last) !== JSON.stringify(b.last) && b.last) snd('piece'); break;
+      case 'tienlen': if (JSON.stringify(a.table) !== JSON.stringify(b.table) && b.table) snd('card'); break;
+      case 'xidach': {
+        const cnt = (g) => Object.values(g.hands || {}).reduce((t, h) => t + h.count, 0) + ((g.dealer && g.dealer.cards) || []).length;
+        if (a.phase === b.phase && cnt(b) > cnt(a)) snd('card');
+        if (JSON.stringify(a.bets) !== JSON.stringify(b.bets)) snd('chip');
+        break;
+      }
+      case 'baucua':
+        if (JSON.stringify(a.bets) !== JSON.stringify(b.bets)) snd('chip');
+        if (b.dice && !a.dice) snd('shake');
+        break;
+    }
+    if (b.turn === store.pid && a.turn !== store.pid && b.phase === 'playing') setTimeout(() => snd('turn'), 250);
+  }
+
   socket.on('state', (s) => {
+    sounds(state, s);
     const prevPhase = lastPhase;
     state = s;
     lastPhase = s.game.phase;
@@ -312,8 +339,8 @@
       const won = g.winner === store.pid || (g.result && g.result.winner === store.pid)
         || (g.results && (g.results[store.pid] > 0 || (g.results[store.pid] && g.results[store.pid].net > 0)));
       const inGame = (g.players || []).includes(store.pid) || (g.results && store.pid in g.results) || (g.bets && store.pid in g.bets);
-      if (won) { window.burst('🎆'); popup('win'); window.Mascot && window.Mascot.say('win'); }
-      else if (inGame) { popup('lose'); window.Mascot && window.Mascot.say('lose'); }
+      if (won) { window.burst('🎆'); popup('win'); setTimeout(() => snd('win'), 300); window.Mascot && window.Mascot.say('win'); }
+      else if (inGame) { popup('lose'); setTimeout(() => snd('lose'), 300); window.Mascot && window.Mascot.say('lose'); }
     }
     if ($('#room').classList.contains('hidden')) enterRoom(s.code);
     lobbyGame = null;
