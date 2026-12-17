@@ -1,0 +1,12 @@
+{
+  "name": "Đóm Con Phát Sáng · Sân chơi Tết",
+  "short_name": "Đom Đóm Tết",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1026",
+  "theme_color": "#0b1026",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
