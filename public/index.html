@@ -28,30 +28,61 @@
     <!-- Sảnh -->
     <section id="home" class="screen">
       <div class="hero">
-        <p class="kicker">🧧 Xuân Đinh Mùi · Sân chơi của Đom Đóm 🧧</p>
-        <h1>Tết này, cả nhà cùng <span class="shine">phát sáng</span>!</h1>
-        <p class="sub">Tạo phòng, gửi mã cho bạn bè và chơi ngay trên điện thoại hay máy tính. Mỗi người được lì xì 1.000 xu để chơi cho vui, không dùng tiền thật.</p>
+        <svg class="mai-branch" viewBox="0 0 320 200" aria-hidden="true">
+          <path d="M320 10 C250 30 210 60 170 70 C130 80 100 110 60 120 M210 52 C200 80 210 110 190 140 M130 82 C140 100 130 130 120 150" stroke="#5a3a22" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <g class="blooms">
+            <g transform="translate(60 120)"><use href="#mai"/></g>
+            <g transform="translate(170 70) scale(.9)"><use href="#mai"/></g>
+            <g transform="translate(190 140) scale(.8)"><use href="#mai"/></g>
+            <g transform="translate(120 150) scale(.7)"><use href="#mai"/></g>
+            <g transform="translate(250 34) scale(.75)"><use href="#mai"/></g>
+            <g transform="translate(100 104) scale(.6)"><use href="#mai"/></g>
+          </g>
+          <defs>
+            <g id="mai">
+              <g fill="#ffd23f" stroke="#e8a500" stroke-width="1">
+                <ellipse cx="0" cy="-9" rx="6" ry="9"/><ellipse cx="0" cy="-9" rx="6" ry="9" transform="rotate(72)"/>
+                <ellipse cx="0" cy="-9" rx="6" ry="9" transform="rotate(144)"/><ellipse cx="0" cy="-9" rx="6" ry="9" transform="rotate(216)"/>
+                <ellipse cx="0" cy="-9" rx="6" ry="9" transform="rotate(288)"/>
+              </g>
+              <circle r="4" fill="#d9480f"/>
+            </g>
+          </defs>
+        </svg>
+        <div class="moon" aria-hidden="true"></div>
+        <p class="kicker"><span>🧧</span> Xuân Đinh Mùi 2027 <span>🧧</span></p>
+        <h1><span class="h-small">Sân chơi Tết của</span><span class="h-big">Đom Đóm</span></h1>
+        <p class="sub">Rủ cả nhà vào chung một phòng, chơi ngay trên điện thoại. Mỗi người được lì xì <b>1.000 xu</b> ảo.</p>
+        <ol class="steps" aria-label="Cách chơi chung">
+          <li><i>1</i><span>Chọn trò,<br>tạo phòng</span></li>
+          <li><i>2</i><span>Gửi mã<br>cho bạn bè</span></li>
+          <li><i>3</i><span>Cả nhà<br>chơi chung</span></li>
+        </ol>
       </div>
 
-      <div class="panel profile">
-        <label>Tên của bạn
-          <input id="nameInput" maxlength="20" placeholder="Ví dụ: Đóm Nhỏ" autocomplete="nickname" />
-        </label>
-        <div class="avatars" id="avatarPick" role="radiogroup" aria-label="Chọn hình đại diện"></div>
+      <div class="home-grid">
+        <div class="panel profile">
+          <div class="avatar-big" id="avatarBig" aria-hidden="true">✨</div>
+          <label class="grow">Tên của bạn
+            <input id="nameInput" maxlength="20" placeholder="Ví dụ: Đóm Nhỏ" autocomplete="nickname" />
+          </label>
+          <div class="avatars" id="avatarPick" role="radiogroup" aria-label="Chọn hình đại diện"></div>
+        </div>
+
+        <div class="panel join-card">
+          <div class="join-head"><span class="env">🧧</span><div><b>Có mã phòng?</b><small>Nhập 4 số bạn bè gửi</small></div></div>
+          <div class="join-row">
+            <input id="codeInput" class="code-input" inputmode="numeric" maxlength="4" placeholder="• • • •" aria-label="Mã phòng" />
+            <button class="btn gold" id="joinBtn">Vào phòng</button>
+          </div>
+        </div>
       </div>
 
-      <h2 class="section-title">Chọn trò chơi để mở phòng</h2>
+      <h2 class="section-title"><span>✦</span> Chọn trò để mở phòng</h2>
       <div class="game-grid" id="gameGrid"></div>
 
-      <div class="join-row panel">
-        <label>Có mã phòng rồi?
-          <input id="codeInput" inputmode="numeric" maxlength="4" placeholder="Mã 4 số" />
-        </label>
-        <button class="btn gold" id="joinBtn">Vào phòng</button>
-      </div>
-
-      <h2 class="section-title">Phòng đang mở</h2>
-      <div id="roomList" class="room-list"><p class="muted">Chưa có phòng nào. Mở một phòng để rủ cả nhà nhé!</p></div>
+      <h2 class="section-title"><span class="live"></span> Phòng đang mở</h2>
+      <div id="roomList" class="room-list"><p class="muted empty">Chưa có phòng nào. Mở một phòng để rủ cả nhà nhé!</p></div>
     </section>
 
     <!-- Phòng chơi -->
