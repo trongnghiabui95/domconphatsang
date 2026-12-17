@@ -553,3 +553,4 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
 }
 .empty-table span { font-size: 36px; color: var(--firefly); text-shadow: 0 0 12px var(--firefly); }
 .empty-table:hover { background: rgba(232, 255, 107, .1); }
+.foot-brand { color: var(--firefly); font-size: 14px; text-shadow: 0 0 10px var(--firefly-soft); }
