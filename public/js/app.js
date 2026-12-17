@@ -15,11 +15,11 @@
   const AVATARS = ['✨', '🐐', '🐉', '🧧', '🌸', '🏮', '🎆', '🐱', '🐟', '🍊', '🎋', '🎤'];
   const REACTS = ['🧧', '🌸', '🎆', '🔥', '😂', '👏', '✨', '🐉'];
   const GAME_DESC = {
-    caro: '2 người · Xếp 5 quân liền nhau',
-    cotuong: '2 người · Sở hà Hán giới',
-    baucua: 'Tới 8 người · Chủ phòng làm cái',
-    xidach: 'Tới 6 người · Đấu nhà cái',
-    tienlen: '2–4 người · Tiến lên miền Nam',
+    caro: 'Xếp đủ 5 quân liền nhau',
+    cotuong: 'Sở hà Hán giới, có máy đấu cùng',
+    baucua: 'Chủ phòng làm cái, cả nhà đặt',
+    xidach: 'Đấu nhà cái, ngũ linh x2',
+    tienlen: 'Chặt heo, đôi thông, tứ quý',
   };
 
   const socket = io({ auth: { pid: store.pid } });
@@ -53,15 +53,32 @@
   $('#nameInput').value = store.name;
   $('#nameInput').addEventListener('change', myName);
   function drawAvatars() {
+    $('#avatarBig').textContent = store.avatar;
     $('#avatarPick').innerHTML = AVATARS.map((a) => `<button role="radio" aria-checked="${a === store.avatar}" data-a="${a}">${a}</button>`).join('');
   }
   $('#avatarPick').onclick = (e) => { const b = e.target.closest('[data-a]'); if (b) { store.avatar = b.dataset.a; drawAvatars(); } };
   drawAvatars();
 
+  const fan = (ids) => `<div class="mini-fan">${ids.map((id, i) => {
+    const rot = (i - (ids.length - 1) / 2) * 14;
+    return window.GameUI.cardHTML(id).replace('class="card', `style="transform:rotate(${rot}deg)" class="card`);
+  }).join('')}</div>`;
+  const GAME_ART = {
+    caro: '<div class="mini-caro"><span class="x">✕</span><span></span><span class="o">◯</span><span></span><span class="x">✕</span><span class="o">◯</span><span></span><span></span><span class="x">✕</span></div>',
+    cotuong: '<div class="mini-xq"><span class="r">帥</span><span class="b">將</span></div>',
+    baucua: '<div class="mini-dice"><span>🦀</span><span>🐟</span><span>🦐</span></div>',
+    xidach: fan(['14h', '13s']),
+    tienlen: fan(['15s', '15c', '15d', '15h']),
+  };
+  const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người' };
   socket.on('games', (list) => {
     games = list;
     $('#gameGrid').innerHTML = list.map((g) => `
-      <button class="game-card" data-game="${g.id}"><span class="gi">${g.icon}</span><b>${esc(g.name)}</b><small>${GAME_DESC[g.id] || ''}</small></button>`).join('');
+      <button class="game-card gc-${g.id}" data-game="${g.id}">
+        <div class="art">${GAME_ART[g.id] || g.icon}</div>
+        <div class="body"><b>${esc(g.name)}</b><small>${GAME_DESC[g.id] || ''}</small>
+          <div class="foot2"><span class="pill">👥 ${PLAYERS[g.id] || ''}</span><span class="go">Mở phòng →</span></div></div>
+      </button>`).join('');
   });
   $('#gameGrid').onclick = (e) => {
     const b = e.target.closest('[data-game]');
@@ -79,7 +96,7 @@
       <div class="room-item"><span class="ri">${r.icon}</span>
         <div class="meta"><b>${esc(r.gameName)}</b> · ${r.code}<small>Chủ phòng ${esc(r.host)} · ${r.players}/${r.max} người${r.watchers ? ` · ${r.watchers} xem` : ''}${r.playing ? ' · đang chơi' : ''}</small></div>
         <button class="btn small" data-join="${r.code}">Vào</button></div>`).join('')
-      : '<p class="muted">Chưa có phòng nào. Mở một phòng để rủ cả nhà nhé!</p>';
+      : '<p class="muted empty">Chưa có phòng nào. Mở một phòng để rủ cả nhà nhé!</p>';
   });
   $('#roomList').onclick = (e) => { const b = e.target.closest('[data-join]'); if (b) join(b.dataset.join); };
 
