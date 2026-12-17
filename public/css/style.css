@@ -642,3 +642,7 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
 .popup-art.win { border-color: var(--firefly); box-shadow: 0 0 30px var(--firefly-soft); }
 @keyframes popIn2 { 0% { transform: translate(-50%, 140%); opacity: 0; } 100% { transform: translate(-50%, 0); opacity: 1; } }
 @keyframes popOut { to { transform: translate(-50%, 140%); opacity: 0; } }
+.bowl.shaking { animation: bowlShake .35s ease-in-out infinite; font-size: 18px; }
+@keyframes bowlShake { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-14px) rotate(-6deg); } 75% { transform: translateX(14px) rotate(6deg); } }
+.die.reveal { animation: dieDrop .55s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes dieDrop { 0% { transform: translateY(-40px) scale(.3) rotate(-90deg); opacity: 0; } 100% { transform: none; opacity: 1; } }

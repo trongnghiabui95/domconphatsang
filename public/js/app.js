@@ -321,7 +321,7 @@
       }
       case 'baucua':
         if (JSON.stringify(a.bets) !== JSON.stringify(b.bets)) snd('chip');
-        if (b.dice && !a.dice) snd('shake');
+        if (b.dice && !a.dice) { snd('shake'); setTimeout(() => snd('shake'), 700); setTimeout(() => snd('shake'), 1400); setTimeout(() => snd('pop'), 2250); }
         break;
     }
     if (b.turn === store.pid && a.turn !== store.pid && b.phase === 'playing') setTimeout(() => snd('turn'), 250);
@@ -344,8 +344,9 @@
         || (g.results && (g.results[store.pid] > 0 || (g.results[store.pid] && g.results[store.pid].net > 0)));
       const inGame = (g.players || []).includes(store.pid) || (g.results && store.pid in g.results) || (g.bets && store.pid in g.bets);
       // Xì dách: chờ nhà cái lật bài xong mới báo thắng thua.
-      local.revealAt = s.gameId === 'xidach' ? Date.now() : null;
-      const wait = s.gameId === 'xidach' ? (0.7 * ((g.dealer && g.dealer.cards.length) || 2) + 1.2) * 1000 : 600;
+      local.revealAt = s.gameId === 'xidach' || s.gameId === 'baucua' ? Date.now() : null;
+      const wait = s.gameId === 'xidach' ? (0.7 * ((g.dealer && g.dealer.cards.length) || 2) + 1.2) * 1000
+        : s.gameId === 'baucua' ? 4600 : 600;
       const mine = g.results && g.results[store.pid];
       const net = typeof mine === 'number' ? mine : mine && mine.net;
       setTimeout(() => {
