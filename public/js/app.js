@@ -20,6 +20,14 @@
   };
   // Tên bàn đặt theo tên các bài hát của Jack – J97.
   const TABLE_NAMES = ['Hồng Nhan', 'Bạc Phận', 'Sóng Gió', 'Em Gì Ơi', 'Hoa Hải Đường', 'Đom Đóm', 'Thiên Lý Ơi', 'Là 1 Thằng Con Trai', 'Ngôi Sao Cô Đơn', 'Trạm Dừng Chân'];
+  const { ART, CAPTION } = window.StickerArt;
+  function popup(kind) {
+    const el = document.createElement('div');
+    el.className = 'popup-art ' + kind;
+    el.innerHTML = `${ART[kind]}<b>${kind === 'win' ? 'Sáng nhất đêm nay! ✨' : 'Đom Đóm tắt đèn… 😭'}</b>`;
+    el.addEventListener('animationend', () => el.remove());
+    document.body.appendChild(el);
+  }
   const REACTS = ['🧧', '🌸', '🎆', '🔥', '😂', '👏', '✨', '🐉'];
   const GAME_DESC = {
     caro: 'Xếp đủ 5 quân liền nhau',
@@ -251,12 +259,14 @@
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
     log.innerHTML = state.chat.map((c) => c.system
       ? `<div class="sys">✦ ${esc(c.text)}</div>`
+      : c.sticker && ART[c.sticker] ? `<div class="stk-line"><span class="who">${esc(c.name)}:</span><span class="stk-art">${ART[c.sticker]}<em>${CAPTION[c.sticker]}</em></span></div>`
       : c.sticker ? `<div class="stk-line"><span class="who">${esc(c.name)}:</span> <span class="stk stk-${c.sticker}">${STICKERS[c.sticker] || ''}</span></div>`
       : `<div><span class="who">${esc(c.name)}:</span> ${esc(c.text)}</div>`).join('');
     if (atBottom || state.chat.length !== lastChatLen) log.scrollTop = log.scrollHeight;
     lastChatLen = state.chat.length;
   }
-  $('#stickers').innerHTML = Object.entries(STICKERS).map(([k, v]) => `<button class="stk stk-${k}" data-s="${k}">${v}</button>`).join('');
+  $('#stickers').innerHTML = Object.keys(CAPTION).map((k) => `<button class="stk-pick" data-s="${k}" title="${CAPTION[k]}" aria-label="${CAPTION[k]}">${ART[k]}</button>`).join('')
+    + Object.entries(STICKERS).filter(([k]) => !ART[k]).map(([k, v]) => `<button class="stk stk-${k}" data-s="${k}">${v}</button>`).join('');
   $('#stickers').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) emit('sticker', { id: b.dataset.s }); };
   $('#stkToggle').onclick = () => $('#stickers').classList.toggle('hidden');
   $('#reacts').innerHTML = REACTS.map((r) => `<button data-r="${r}" aria-label="Thả ${r}">${r}</button>`).join('');
@@ -302,8 +312,8 @@
       const won = g.winner === store.pid || (g.result && g.result.winner === store.pid)
         || (g.results && (g.results[store.pid] > 0 || (g.results[store.pid] && g.results[store.pid].net > 0)));
       const inGame = (g.players || []).includes(store.pid) || (g.results && store.pid in g.results) || (g.bets && store.pid in g.bets);
-      if (won) { window.burst('🎆'); window.Mascot && window.Mascot.say('win'); }
-      else if (inGame) window.Mascot && window.Mascot.say('lose');
+      if (won) { window.burst('🎆'); popup('win'); window.Mascot && window.Mascot.say('win'); }
+      else if (inGame) { popup('lose'); window.Mascot && window.Mascot.say('lose'); }
     }
     if ($('#room').classList.contains('hidden')) enterRoom(s.code);
     lobbyGame = null;
