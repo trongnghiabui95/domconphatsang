@@ -616,3 +616,29 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
 .vs i { display: inline-block; width: 18px; height: 18px; vertical-align: -3px; border-radius: 4px; background: #fff8e6; padding: 1px; }
 .vs i svg { width: 100%; height: 100%; display: block; }
 .vs-x { color: #1f4fd8; } .vs-o { color: #d7263d; }
+
+/* ===== Lật bài từ từ + popup đứng lâu ===== */
+.reveal { animation: flipIn .5s ease-out both; }
+.card.reveal { animation-name: cardFlip; }
+@keyframes flipIn { from { opacity: 0; transform: translateY(6px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes cardFlip { 0% { transform: rotateY(90deg) translateY(-14px); opacity: 0; } 60% { transform: rotateY(-8deg) translateY(-4px); opacity: 1; } 100% { transform: none; } }
+.big-info { font-size: 15px; font-weight: 800; color: var(--gold); }
+.popup-art { pointer-events: auto; cursor: pointer; animation: popIn2 .7s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+.popup-art.out { animation: popOut .4s ease-in forwards; }
+@keyframes popIn2 { 0% { transform: translate(-50%, -50%) scale(.2) rotate(-12deg); opacity: 0; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+@keyframes popOut { to { transform: translate(-50%, -60%) scale(.85); opacity: 0; } }
+.popup-art .pm { display: block; font-size: 28px; font-weight: 900; margin-top: 4px; text-shadow: 0 2px 10px rgba(0, 0, 0, .8); }
+.popup-art small { display: block; margin-top: 6px; color: rgba(255, 255, 255, .7); font-size: 12px; }
+/* Popup nhỏ gọn ở đáy màn hình để không che kết quả */
+.popup-art {
+  top: auto; bottom: 16px; width: min(78vw, 300px); display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 4px 12px;
+  text-align: left; padding: 10px 14px; border-radius: 20px; background: rgba(11, 16, 38, .92); border: 2px solid var(--gold);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .6); transform: translate(-50%, 0);
+}
+.popup-art svg { grid-row: span 3; width: 90px; }
+.popup-art b { margin: 0; font-size: 17px; }
+.popup-art .pm { margin: 0; font-size: 22px; }
+.popup-art small { margin: 0; }
+.popup-art.win { border-color: var(--firefly); box-shadow: 0 0 30px var(--firefly-soft); }
+@keyframes popIn2 { 0% { transform: translate(-50%, 140%); opacity: 0; } 100% { transform: translate(-50%, 0); opacity: 1; } }
+@keyframes popOut { to { transform: translate(-50%, 140%); opacity: 0; } }

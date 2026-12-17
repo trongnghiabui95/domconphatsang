@@ -187,6 +187,6 @@ class Room {
     };
   }
 }
-Room.BOT_DELAY = 800;
+Room.BOT_DELAY = 1100;
 
 module.exports = { Room, GAMES, cleanName };

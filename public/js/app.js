@@ -22,11 +22,15 @@
   const TABLE_NAMES = ['Hồng Nhan', 'Bạc Phận', 'Sóng Gió', 'Em Gì Ơi', 'Hoa Hải Đường', 'Đom Đóm', 'Thiên Lý Ơi', 'Là 1 Thằng Con Trai', 'Ngôi Sao Cô Đơn', 'Trạm Dừng Chân'];
   const { ART, CAPTION } = window.StickerArt;
   const snd = (n) => window.Sound && window.Sound.play(n);
-  function popup(kind) {
+  function popup(kind, net) {
+    document.querySelectorAll('.popup-art').forEach((x) => x.remove());
     const el = document.createElement('div');
     el.className = 'popup-art ' + kind;
-    el.innerHTML = `${ART[kind]}<b>${kind === 'win' ? 'Sáng nhất đêm nay! ✨' : 'Đom Đóm tắt đèn… 😭'}</b>`;
-    el.addEventListener('animationend', () => el.remove());
+    const money = typeof net === 'number' && net !== 0 ? `<span class="pm ${net > 0 ? 'win' : 'lose'}">${net > 0 ? '+' : ''}${net.toLocaleString('vi-VN')} xu</span>` : '';
+    el.innerHTML = `${ART[kind]}<b>${kind === 'win' ? 'Sáng nhất đêm nay! ✨' : 'Đom Đóm tắt đèn… 😭'}</b>${money}<small>Chạm để đóng</small>`;
+    const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 400); };
+    el.addEventListener('click', close);
+    setTimeout(close, 6000);
     document.body.appendChild(el);
   }
   const REACTS = ['🧧', '🌸', '🎆', '🔥', '😂', '👏', '✨', '🐉'];
@@ -339,8 +343,15 @@
       const won = g.winner === store.pid || (g.result && g.result.winner === store.pid)
         || (g.results && (g.results[store.pid] > 0 || (g.results[store.pid] && g.results[store.pid].net > 0)));
       const inGame = (g.players || []).includes(store.pid) || (g.results && store.pid in g.results) || (g.bets && store.pid in g.bets);
-      if (won) { window.burst('🎆'); popup('win'); setTimeout(() => snd('win'), 300); window.Mascot && window.Mascot.say('win'); }
-      else if (inGame) { popup('lose'); setTimeout(() => snd('lose'), 300); window.Mascot && window.Mascot.say('lose'); }
+      // Xì dách: chờ nhà cái lật bài xong mới báo thắng thua.
+      local.revealAt = s.gameId === 'xidach' ? Date.now() : null;
+      const wait = s.gameId === 'xidach' ? (0.7 * ((g.dealer && g.dealer.cards.length) || 2) + 1.2) * 1000 : 600;
+      const mine = g.results && g.results[store.pid];
+      const net = typeof mine === 'number' ? mine : mine && mine.net;
+      setTimeout(() => {
+        if (won) { window.burst('🎆'); popup('win', net); snd('win'); window.Mascot && window.Mascot.say('win'); }
+        else if (inGame && !(net === 0)) { popup('lose', net); snd('lose'); window.Mascot && window.Mascot.say('lose'); }
+      }, wait);
     }
     if ($('#room').classList.contains('hidden')) enterRoom(s.code);
     lobbyGame = null;
