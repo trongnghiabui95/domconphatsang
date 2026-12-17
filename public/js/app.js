@@ -1,0 +1,233 @@
+(function () {
+  const { esc } = window.GameUI;
+  const $ = (s) => document.querySelector(s);
+  const store = {
+    get pid() {
+      let id = localStorage.getItem('dom.pid');
+      if (!id) { id = 'p' + crypto.getRandomValues(new Uint32Array(3)).join('').slice(0, 20); localStorage.setItem('dom.pid', id); }
+      return id;
+    },
+    get name() { return localStorage.getItem('dom.name') || ''; },
+    set name(v) { localStorage.setItem('dom.name', v); },
+    get avatar() { return localStorage.getItem('dom.avatar') || '✨'; },
+    set avatar(v) { localStorage.setItem('dom.avatar', v); },
+  };
+  const AVATARS = ['✨', '🐐', '🐉', '🧧', '🌸', '🏮', '🎆', '🐱', '🐟', '🍊', '🎋', '🎤'];
+  const REACTS = ['🧧', '🌸', '🎆', '🔥', '😂', '👏', '✨', '🐉'];
+  const GAME_DESC = {
+    caro: '2 người · Xếp 5 quân liền nhau',
+    cotuong: '2 người · Sở hà Hán giới',
+    baucua: 'Tới 8 người · Chủ phòng làm cái',
+    xidach: 'Tới 6 người · Đấu nhà cái',
+    tienlen: '2–4 người · Tiến lên miền Nam',
+  };
+
+  const socket = io({ auth: { pid: store.pid } });
+  let games = [];
+  let state = null;
+  const local = {};
+  let lastDice = null;
+
+  function toast(msg, ok) {
+    const t = $('#toast');
+    t.textContent = msg; t.className = 'toast show' + (ok ? ' ok' : '');
+    clearTimeout(toast.t); toast.t = setTimeout(() => { t.className = 'toast'; }, 2600);
+  }
+  function emit(ev, payload, onOk) {
+    socket.emit(ev, payload, (res) => {
+      if (!res || !res.ok) toast(res ? res.error : 'Mất kết nối');
+      else if (onOk) onOk(res);
+    });
+  }
+  function myName() {
+    const v = $('#nameInput').value.trim();
+    if (v) store.name = v;
+    return v || store.name;
+  }
+  function requireName() {
+    if (!myName()) { toast('Nhập tên của bạn trước nhé!'); $('#nameInput').focus(); return false; }
+    return true;
+  }
+
+  /* -------- Sảnh -------- */
+  $('#nameInput').value = store.name;
+  $('#nameInput').addEventListener('change', myName);
+  function drawAvatars() {
+    $('#avatarPick').innerHTML = AVATARS.map((a) => `<button role="radio" aria-checked="${a === store.avatar}" data-a="${a}">${a}</button>`).join('');
+  }
+  $('#avatarPick').onclick = (e) => { const b = e.target.closest('[data-a]'); if (b) { store.avatar = b.dataset.a; drawAvatars(); } };
+  drawAvatars();
+
+  socket.on('games', (list) => {
+    games = list;
+    $('#gameGrid').innerHTML = list.map((g) => `
+      <button class="game-card" data-game="${g.id}"><span class="gi">${g.icon}</span><b>${esc(g.name)}</b><small>${GAME_DESC[g.id] || ''}</small></button>`).join('');
+  });
+  $('#gameGrid').onclick = (e) => {
+    const b = e.target.closest('[data-game]');
+    if (!b || !requireName()) return;
+    emit('create', { gameId: b.dataset.game, name: myName(), avatar: store.avatar }, (r) => enterRoom(r.code));
+  };
+  function join(code) {
+    if (!requireName()) return;
+    emit('join', { code, name: myName(), avatar: store.avatar }, (r) => enterRoom(r.code));
+  }
+  $('#joinBtn').onclick = () => join($('#codeInput').value.trim());
+  $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(e.target.value.trim()); });
+  socket.on('rooms', (list) => {
+    $('#roomList').innerHTML = list.length ? list.map((r) => `
+      <div class="room-item"><span class="ri">${r.icon}</span>
+        <div class="meta"><b>${esc(r.gameName)}</b> · ${r.code}<small>Chủ phòng ${esc(r.host)} · ${r.players}/${r.max} người${r.watchers ? ` · ${r.watchers} xem` : ''}${r.playing ? ' · đang chơi' : ''}</small></div>
+        <button class="btn small" data-join="${r.code}">Vào</button></div>`).join('')
+      : '<p class="muted">Chưa có phòng nào. Mở một phòng để rủ cả nhà nhé!</p>';
+  });
+  $('#roomList').onclick = (e) => { const b = e.target.closest('[data-join]'); if (b) join(b.dataset.join); };
+
+  function enterRoom(code) {
+    history.replaceState(null, '', `?room=${code}`);
+    $('#home').classList.add('hidden');
+    $('#room').classList.remove('hidden');
+  }
+  function backHome() {
+    state = null;
+    history.replaceState(null, '', location.pathname);
+    $('#room').classList.add('hidden');
+    $('#home').classList.remove('hidden');
+    $('#meBox').innerHTML = '';
+  }
+  $('#leaveBtn').onclick = () => emit('leave', {}, backHome);
+  $('#homeLink').onclick = (e) => { if (state) { e.preventDefault(); emit('leave', {}, backHome); } };
+  $('#shareBtn').onclick = async () => {
+    const url = `${location.origin}${location.pathname}?room=${state.code}`;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Vào chơi Tết với mình!', text: `Phòng ${state.code} · Đóm Con Phát Sáng`, url });
+      else { await navigator.clipboard.writeText(url); toast('Đã chép đường dẫn mời bạn!', true); }
+    } catch (_) { /* người dùng hủy */ }
+  };
+  socket.on('kicked', () => { backHome(); toast('Bạn đã được mời ra khỏi phòng'); });
+
+  /* -------- Phòng -------- */
+  const memberOf = (pid) => state && state.members.find((m) => m.id === pid);
+  const ctx = {
+    get me() { return store.pid; },
+    get isHost() { return state && state.hostId === store.pid; },
+    name: (pid) => (memberOf(pid) ? memberOf(pid).name : '—'),
+    member: memberOf,
+    act: (a, onOk) => emit('action', a, onOk),
+    status: (html) => { const s = $('#controls .status'); if (s) s.innerHTML = html; },
+    local,
+    rerender: () => render(),
+  };
+
+  function renderControls() {
+    const g = state.game;
+    const me = memberOf(store.pid);
+    const idle = g.phase === 'waiting' || g.phase === 'ended';
+    let html = '<div class="status"></div>';
+    if (ctx.isHost && idle) html += `<button class="btn gold" data-start>${g.phase === 'ended' ? 'Ván mới' : 'Bắt đầu'}</button>`;
+    if (ctx.isHost && idle && state.meta.bots && state.members.filter((m) => m.seat).length < state.meta.maxPlayers) html += '<button class="btn ghost small" data-bot>+ Thêm Đóm máy</button>';
+    if (idle && me) html += `<button class="btn ghost small" data-seat>${me.seat ? 'Đứng dậy xem' : 'Ngồi vào bàn'}</button>`;
+    if (me && me.coins < 100) html += '<button class="btn red small" data-refill>Xin lì xì 🧧</button>';
+    $('#controls').innerHTML = html;
+  }
+  $('#controls').onclick = (e) => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if ('start' in t.dataset) emit('start');
+    else if ('bot' in t.dataset) emit('addBot');
+    else if ('seat' in t.dataset) emit('seat');
+    else if ('refill' in t.dataset) emit('refill');
+  };
+
+  function renderMembers() {
+    const g = state.game;
+    const turn = g.turn;
+    const sorted = state.members.slice().sort((a, b) => (b.seat - a.seat));
+    $('#memberList').innerHTML = sorted.map((m) => `
+      <li class="${m.id === turn ? 'turn' : ''} ${m.connected ? '' : 'off'}">
+        <span class="av">${esc(m.avatar || '✨')}</span>
+        <span class="nm">${esc(m.name)}${m.id === store.pid ? ' (bạn)' : ''}</span>
+        ${m.id === state.hostId ? '<span class="tag host">Chủ</span>' : ''}
+        ${m.isBot ? '<span class="tag">Máy</span>' : m.autoBot ? '<span class="tag">Máy đánh thay</span>' : ''}
+        ${!m.seat ? '<span class="tag">Xem</span>' : ''}
+        <span class="xu">${m.coins.toLocaleString('vi-VN')}</span>
+        ${ctx.isHost && m.id !== store.pid && (g.phase === 'waiting' || g.phase === 'ended') ? `<button class="kick" data-kick="${m.id}" title="Mời ra">✕</button>` : ''}
+      </li>`).join('');
+    const me = memberOf(store.pid);
+    $('#meBox').innerHTML = me ? `${esc(me.avatar)} ${esc(me.name)} · <span class="coins">${me.coins.toLocaleString('vi-VN')} xu</span>` : '';
+  }
+  $('#memberList').onclick = (e) => {
+    const b = e.target.closest('[data-kick]');
+    if (b && confirm('Mời người này ra khỏi phòng?')) emit('kick', { pid: b.dataset.kick });
+  };
+
+  let lastChatLen = 0;
+  function renderChat() {
+    const log = $('#chatLog');
+    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    log.innerHTML = state.chat.map((c) => c.system
+      ? `<div class="sys">✦ ${esc(c.text)}</div>`
+      : `<div><span class="who">${esc(c.name)}:</span> ${esc(c.text)}</div>`).join('');
+    if (atBottom || state.chat.length !== lastChatLen) log.scrollTop = log.scrollHeight;
+    lastChatLen = state.chat.length;
+  }
+  $('#reacts').innerHTML = REACTS.map((r) => `<button data-r="${r}" aria-label="Thả ${r}">${r}</button>`).join('');
+  $('#reacts').onclick = (e) => { const b = e.target.closest('[data-r]'); if (b) emit('react', { emoji: b.dataset.r }); };
+  $('#chatForm').onsubmit = (e) => {
+    e.preventDefault();
+    const v = $('#chatInput').value.trim();
+    if (v) emit('chat', { text: v }, () => { $('#chatInput').value = ''; });
+  };
+  socket.on('react', ({ emoji, name }) => {
+    const el = document.createElement('div');
+    el.className = 'floater';
+    el.innerHTML = `${esc(emoji)}<small>${esc(name)}</small>`;
+    el.style.left = 10 + Math.random() * 80 + 'vw';
+    el.addEventListener('animationend', () => el.remove());
+    $('#floaters').appendChild(el);
+  });
+
+  let lastPhase = null;
+  function render() {
+    if (!state) return;
+    $('#roomIcon').textContent = state.meta.icon;
+    $('#roomName').textContent = state.meta.name;
+    $('#roomCode').textContent = state.code;
+    renderControls();
+    renderMembers();
+    renderChat();
+    window.GameUI[state.gameId]($('#gameArea'), state.game, ctx);
+  }
+
+  socket.on('state', (s) => {
+    const prevPhase = lastPhase;
+    state = s;
+    lastPhase = s.game.phase;
+    const g = s.game;
+    if (s.gameId === 'baucua') {
+      const key = g.dice ? g.round + g.dice.join() : null;
+      if (key && key !== lastDice) local.justRolled = true;
+      lastDice = key;
+    }
+    if (s.gameId === 'cotuong' && g.turn !== store.pid) local.xqSel = null;
+    if (prevPhase && prevPhase !== 'ended' && g.phase === 'ended') {
+      const won = g.winner === store.pid || (g.result && g.result.winner === store.pid)
+        || (g.results && (g.results[store.pid] > 0 || (g.results[store.pid] && g.results[store.pid].net > 0)));
+      if (won) window.burst('🎆');
+    }
+    if ($('#room').classList.contains('hidden')) enterRoom(s.code);
+    render();
+  });
+
+  socket.on('connect', () => {
+    // Tự vào lại phòng khi mở link mời hoặc khi rớt mạng.
+    const code = (state && state.code) || new URLSearchParams(location.search).get('room');
+    if (code && /^\d{4}$/.test(code)) {
+      if (!store.name) { $('#codeInput').value = code; toast('Nhập tên rồi bấm "Vào phòng" nhé!'); return; }
+      socket.emit('join', { code, name: store.name, avatar: store.avatar }, (r) => {
+        if (!r.ok) { toast(r.error); backHome(); }
+      });
+    }
+  });
+  socket.on('disconnect', () => toast('Mất kết nối, đang nối lại…'));
+})();

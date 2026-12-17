@@ -1,0 +1,58 @@
+# ✨ Đóm Con Phát Sáng · Sân chơi Tết của Đom Đóm
+
+Trang web chơi game ngày Tết nhiều người, giao diện đêm đom đóm lấp lánh, đèn lồng, hoa mai hoa đào. Tạo phòng, gửi mã 4 số (hoặc đường dẫn mời) cho bạn bè rồi chơi ngay trên điện thoại hay máy tính.
+
+| Trò | Số người | Ghi chú |
+| --- | --- | --- |
+| ⭕ Cờ Caro | 2 | Bàn 15×15, đủ 5 quân liên tiếp là thắng. Có Đóm máy. |
+| 帥 Cờ Tướng | 2 | Đủ luật: cản mã, cản tượng, pháo ăn qua ngòi, lộ mặt tướng, chiếu bí. Có Đóm máy (tìm 3 nước). |
+| 🦀 Bầu Cua Tôm Cá | 1–8 | Chủ phòng làm nhà cái, mọi người đặt chip rồi chủ phòng mở bát. |
+| 🃏 Xì Dách | 1–6 | Đấu nhà cái máy. Xì bàn, xì dách, ngũ linh ăn gấp đôi; đủ 16 mới được dằn, quá 21 là quắc. |
+| ♠ Tiến Lên Miền Nam | 2–4 | Sảnh, đôi thông, tứ quý, chặt heo, cóng. Thiếu người thì thêm Đóm máy. |
+
+Mỗi người vào phòng được lì xì **1.000 xu** để chơi; hết xu thì bấm "Xin lì xì". Xu chỉ để vui, không quy đổi thành tiền.
+
+> Sản phẩm của người hâm mộ, làm cho cộng đồng Đom Đóm vui Tết. Không liên kết chính thức với nghệ sĩ Jack – J97, không dùng hình ảnh hay lời bài hát của nghệ sĩ.
+
+## Chạy trên máy
+
+```bash
+npm install
+npm start          # mở http://localhost:3000
+```
+
+Cả nhà dùng chung Wi-Fi thì mở `http://<IP-máy-bạn>:3000` trên điện thoại là vào được.
+
+## Đưa lên mạng (miễn phí)
+
+Game cần một máy chủ Node.js chạy liên tục (Socket.IO), nên không dùng được GitHub Pages hay Cloudflare Pages. Cách nhanh nhất:
+
+1. Vào [render.com](https://render.com), đăng nhập bằng GitHub.
+2. **New → Blueprint**, chọn repo này. Render đọc file `render.yaml` và tự dựng.
+3. Gói miễn phí sẽ ngủ khi không ai vào; lần mở đầu chờ khoảng 30–60 giây.
+
+Railway, Fly.io hay bất kỳ VPS nào chạy `npm start` cũng được (cổng lấy từ biến `PORT`).
+
+## Cấu trúc
+
+```
+server/
+  index.js        Express + Socket.IO: tạo phòng, vào phòng, chat, thả cảm xúc
+  rooms.js        Quản lý phòng, ghế ngồi, xu, chủ phòng, Đóm máy
+  games/          Luật từng trò (máy chủ giữ toàn bộ luật, client không gian lận được)
+    caro.js  xiangqi.js  baucua.js  xidach.js  tienlen.js  cards.js
+public/
+  index.html  css/style.css
+  js/effects.js   Đom đóm bay, hoa rơi, pháo hoa
+  js/games.js     Giao diện từng trò
+  js/app.js       Sảnh, phòng, kết nối
+test/             node --test
+```
+
+Thêm trò mới: viết một class trong `server/games/` có `static meta`, `start()`, `handle(pid, action)`, `view(pid)` (và `botAction(pid)` nếu có máy chơi), đăng ký trong `server/rooms.js`, rồi thêm hàm vẽ trong `public/js/games.js`.
+
+## Kiểm thử
+
+```bash
+npm test
+```

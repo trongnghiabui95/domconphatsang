@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Đóm Con Phát Sáng · Sân chơi Tết</title>
+  <meta name="description" content="Sân chơi Tết nhiều người cho Đom Đóm: caro, cờ tướng, bầu cua, xì dách, tiến lên." />
+  <meta name="theme-color" content="#0b1026" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="fireflies" aria-hidden="true"></canvas>
+  <div class="lantern l1" aria-hidden="true"><span>福</span></div>
+  <div class="lantern l2" aria-hidden="true"><span>春</span></div>
+  <div id="petals" aria-hidden="true"></div>
+
+  <header class="top">
+    <a class="logo" href="./" id="homeLink">
+      <span class="glow-dot"></span>
+      <span class="logo-text">Đóm Con <b>Phát Sáng</b></span>
+      <span class="badge-j97">J97</span>
+    </a>
+    <div class="me" id="meBox"></div>
+  </header>
+
+  <main>
+    <!-- Sảnh -->
+    <section id="home" class="screen">
+      <div class="hero">
+        <p class="kicker">🧧 Xuân Đinh Mùi · Sân chơi của Đom Đóm 🧧</p>
+        <h1>Tết này, cả nhà cùng <span class="shine">phát sáng</span>!</h1>
+        <p class="sub">Tạo phòng, gửi mã cho bạn bè và chơi ngay trên điện thoại hay máy tính. Mỗi người được lì xì 1.000 xu để chơi cho vui, không dùng tiền thật.</p>
+      </div>
+
+      <div class="panel profile">
+        <label>Tên của bạn
+          <input id="nameInput" maxlength="20" placeholder="Ví dụ: Đóm Nhỏ" autocomplete="nickname" />
+        </label>
+        <div class="avatars" id="avatarPick" role="radiogroup" aria-label="Chọn hình đại diện"></div>
+      </div>
+
+      <h2 class="section-title">Chọn trò chơi để mở phòng</h2>
+      <div class="game-grid" id="gameGrid"></div>
+
+      <div class="join-row panel">
+        <label>Có mã phòng rồi?
+          <input id="codeInput" inputmode="numeric" maxlength="4" placeholder="Mã 4 số" />
+        </label>
+        <button class="btn gold" id="joinBtn">Vào phòng</button>
+      </div>
+
+      <h2 class="section-title">Phòng đang mở</h2>
+      <div id="roomList" class="room-list"><p class="muted">Chưa có phòng nào. Mở một phòng để rủ cả nhà nhé!</p></div>
+    </section>
+
+    <!-- Phòng chơi -->
+    <section id="room" class="screen hidden">
+      <div class="room-bar">
+        <button class="btn ghost small" id="leaveBtn">← Sảnh</button>
+        <div class="room-title"><span id="roomIcon"></span> <b id="roomName"></b> · Phòng <b id="roomCode" class="code"></b></div>
+        <button class="btn ghost small" id="shareBtn">Mời bạn 🔗</button>
+      </div>
+      <div class="room-layout">
+        <div class="stage">
+          <div class="controls" id="controls"></div>
+          <div id="gameArea" class="game-area"></div>
+        </div>
+        <aside class="side">
+          <div class="panel">
+            <h3>Người trong phòng</h3>
+            <ul id="memberList" class="members"></ul>
+          </div>
+          <div class="panel chat">
+            <h3>Trò chuyện</h3>
+            <div id="chatLog" class="chat-log" aria-live="polite"></div>
+            <div class="reacts" id="reacts"></div>
+            <form id="chatForm" class="chat-form">
+              <input id="chatInput" maxlength="200" placeholder="Chúc Tết cả nhà..." autocomplete="off" />
+              <button class="btn red small">Gửi</button>
+            </form>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Làm cho vui ngày Tết bởi một Đom Đóm. Sản phẩm của người hâm mộ, không liên kết chính thức với nghệ sĩ Jack – J97.
+    Xu trong game chỉ để chơi, không quy đổi thành tiền.
+  </footer>
+
+  <div id="toast" class="toast" role="status"></div>
+  <div id="floaters" aria-hidden="true"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/games.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
