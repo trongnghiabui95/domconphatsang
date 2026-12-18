@@ -11,7 +11,7 @@ const SPEED = 500; // thưởng thêm theo độ nhanh
 
 class TracNghiem {
   static meta = { id: 'tracnghiem', name: 'Trắc Nghiệm Đóm', minPlayers: 1, maxPlayers: 10, bots: true, icon: '❓' };
-  constructor(room, rnd = Math.random) { this.room = room; this.rnd = rnd; this.phase = 'waiting'; this.topics = []; }
+  constructor(room, rnd = Math.random) { this.room = room; this.rnd = rnd; this.phase = 'waiting'; this.topics = []; this.used = new Set(); }
 
   start() {
     this.players = this.room.seats().map((p) => p.id).filter((p) => this.room.coinsOf(p) >= ENTRY);
@@ -22,7 +22,7 @@ class TracNghiem {
     this.streak = Object.fromEntries(this.players.map((p) => [p, 0]));
     const pool = QUESTIONS.map((x, i) => i).filter((i) => !this.topics.length || this.topics.includes(QUESTIONS[i][0]));
     this.rounds = Math.min(ROUNDS, pool.length);
-    this.queue = shuffle(pool, this.rnd).slice(0, this.rounds);
+    this.queue = pickFresh(pool, this.rounds, this.used, this.rnd);
     this.round = -1;
     this.result = null; this.results = null; this.winner = null;
     this.phase = 'playing';
@@ -155,9 +155,18 @@ class TracNghiem {
   }
 }
 
+// Ưu tiên câu chưa chơi ở bàn này; hết câu mới thì cho lặp lại.
+function pickFresh(pool, n, used, rnd) {
+  let fresh = pool.filter((i) => !used.has(i));
+  if (fresh.length < n) { pool.forEach((i) => used.delete(i)); fresh = pool.slice(); }
+  const out = shuffle(fresh, rnd).slice(0, n);
+  out.forEach((i) => used.add(i));
+  return out;
+}
+
 function shuffle(a, rnd) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
 
-module.exports = { TracNghiem, TOPICS };
+module.exports = { TracNghiem, TOPICS, pickFresh, shuffle };

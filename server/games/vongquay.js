@@ -11,6 +11,7 @@ const FREQ = 'NHAOITGCEMUDLYVSKBRXPQFJWZ'.split('');
 const WHEEL = [100, 300, 'mat', 200, 500, 'x2', 400, 150, 'pha', 600, 250, 'them', 800, 350, 'lixi', 1000];
 
 const { PUZZLES } = require('./quizdata');
+const { pickFresh } = require('./tracnghiem');
 // Gom chủ đề ô chữ thành nhóm lớn để chủ bàn chọn.
 const GROUPS = [
   ['Nhạc & phim', /Bài hát mùa xuân|Phim|Chương trình/], ['Jack & Đóm', /Jack|Câu nói vui|sân chơi|Hội|Đom đóm/],
@@ -26,7 +27,7 @@ const norm = (s) => strip(String(s || '')).replace(/[^A-Z0-9]/g, '');
 
 class VongQuay {
   static meta = { id: 'vongquay', name: 'Vòng Quay Ô Chữ', minPlayers: 1, maxPlayers: 4, bots: true, icon: '🎡' };
-  constructor(room, rnd = Math.random) { this.room = room; this.rnd = rnd; this.phase = 'waiting'; this.topics = []; }
+  constructor(room, rnd = Math.random) { this.room = room; this.rnd = rnd; this.phase = 'waiting'; this.topics = []; this.used = new Set(); }
 
   start() {
     this.players = this.room.seats().map((p) => p.id).filter((p) => this.room.coinsOf(p) >= ENTRY);
@@ -34,9 +35,9 @@ class VongQuay {
     this.pot = 0;
     for (const p of this.players) { this.room.addCoins(p, -ENTRY); this.pot += ENTRY; }
     this.total = Object.fromEntries(this.players.map((p) => [p, 0]));
-    const pool = PUZZLES.map((x, i) => i).filter((i) => !this.topics.length || this.topics.includes(groupOf(PUZZLES[i][0]))).sort(() => this.rnd() - 0.5);
+    const pool = PUZZLES.map((x, i) => i).filter((i) => !this.topics.length || this.topics.includes(groupOf(PUZZLES[i][0])));
     this.rounds = Math.min(ROUNDS, pool.length);
-    this.queue = pool.slice(0, this.rounds);
+    this.queue = pickFresh(pool, this.rounds, this.used, this.rnd);
     this.round = 0;
     this.turn = Math.floor(this.rnd() * this.players.length);
     this.result = null; this.results = null; this.winner = null;

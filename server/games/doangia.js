@@ -1,6 +1,7 @@
 'use strict';
 // Đoán Giá Tết: mọi người cùng đoán giá một món đồ, ai gần nhất mà không vượt giá thì ăn điểm.
 const { ITEMS } = require('./quizdata');
+const { pickFresh } = require('./tracnghiem');
 const ENTRY = 30;
 const ROUNDS = 5;
 const GUESS_MS = Number(process.env.DOANGIA_GUESS_MS) || 25000;
@@ -9,7 +10,7 @@ const MAX_PRICE = 100000000;
 
 class DoanGia {
   static meta = { id: 'doangia', name: 'Đoán Giá Tết', minPlayers: 1, maxPlayers: 8, bots: true, icon: '🏷️' };
-  constructor(room, rnd = Math.random) { this.room = room; this.rnd = rnd; this.phase = 'waiting'; }
+  constructor(room, rnd = Math.random) { this.room = room; this.rnd = rnd; this.phase = 'waiting'; this.used = new Set(); }
 
   start() {
     this.players = this.room.seats().map((p) => p.id).filter((p) => this.room.coinsOf(p) >= ENTRY);
@@ -17,7 +18,7 @@ class DoanGia {
     this.pot = 0;
     for (const p of this.players) { this.room.addCoins(p, -ENTRY); this.pot += ENTRY; }
     this.points = Object.fromEntries(this.players.map((p) => [p, 0]));
-    this.queue = ITEMS.map((x, i) => i).sort(() => this.rnd() - 0.5).slice(0, ROUNDS);
+    this.queue = pickFresh(ITEMS.map((x, i) => i), ROUNDS, this.used, this.rnd);
     this.round = -1;
     this.history = [];
     this.result = null; this.results = null; this.winner = null;
