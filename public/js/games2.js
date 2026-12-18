@@ -112,19 +112,30 @@
     const ball = g.lastCall ? `<div class="lt-ball">${g.lastCall.n}</div><div class="lt-rhyme">“${esc(g.lastCall.text)}”</div>` : '<div class="lt-ball wait">?</div><div class="lt-rhyme">Nhà cái chuẩn bị hô…</div>';
     const recent = g.called.slice(-8, -1).reverse().map((n) => `<span>${n}</span>`).join('');
     const board = Array.from({ length: 90 }, (_, i) => `<span class="${called.has(i + 1) ? 'on' : ''}">${i + 1}</span>`).join('');
-    const drawTicket = (t, highlightRow = -1, clickable = false) => `<div class="lt-ticket">${t.map((row, r) => `<div class="lt-row ${rowDone(row) ? 'done' : ''} ${r === highlightRow ? 'winrow' : ''}">${row.map((v) => v
-      ? `<button class="lt-cell ${marks.has(v) && clickable ? 'mk' : ''} ${!clickable && called.has(v) ? 'mk' : ''}" ${clickable ? `data-n="${v}"` : 'disabled'}>${v}</button>`
-      : '<span class="lt-cell empty"></span>').join('')}</div>`).join('')}</div>`;
+    const drawTicket = (t, look, highlightRow = -1, clickable = false) => {
+      const lk = look || { color: 0, serial: '0000' };
+      const rows = t.map((row, r) => `<div class="lt-row ${rowDone(row) ? 'done' : ''} ${r === highlightRow ? 'winrow' : ''}">${row.map((v) => {
+        if (!v) return '<span class="lt-cell empty"></span>';
+        const mk = clickable ? marks.has(v) : called.has(v);
+        return `<button class="lt-cell ${mk ? 'mk' : ''} ${mk && g.lastCall && g.lastCall.n === v ? 'new' : ''}" ${clickable ? `data-n="${v}"` : 'disabled'}><b>${v}</b></button>`;
+      }).join('')}</div>`).join('');
+      return `<div class="lt-ticket c${lk.color}"><div class="lt-paper">
+        <div class="lt-tophead"><span class="lt-flower">✿</span><span class="lt-title">LÔ TÔ</span><span class="lt-flower">✿</span></div>
+        <div class="lt-sub"><span>Đóm Con Phát Sáng</span><span>Vé số ${esc(lk.serial)}</span></div>
+        <div class="lt-grid">${rows}</div>
+        <div class="lt-foot">Chúc Mừng Năm Mới · Vạn Sự Như Ý</div>
+      </div></div>`;
+    };
     let mine = '';
     if (ticket) {
       mine = `<div class="lt-mine"><div class="lt-head"><b>Vé của bạn</b>
           <label class="lt-opt"><input type="checkbox" data-auto ${autoMark ? 'checked' : ''}/> Tự dò</label>
           <label class="lt-opt"><input type="checkbox" data-voice ${voiceOn ? 'checked' : ''}/> Đọc số 🗣️</label></div>
-        ${drawTicket(ticket, g.result && g.result.winner === ctx.me ? g.result.row : -1, true)}
+        ${drawTicket(ticket, g.look, g.result && g.result.winner === ctx.me ? g.result.row : -1, true)}
         ${g.phase === 'playing' ? `<div class="actions"><button class="btn red lt-kinh ${ready ? 'pulse' : ''}" data-kinh>KINH! 🎉</button></div>` : ''}</div>`;
     } else if (g.phase === 'playing') mine = '<p class="muted" style="text-align:center">Bạn đang xem ván này, ván sau ngồi vào bàn để mua vé nhé.</p>';
     const winBox = g.result && g.result.winner && g.winTicket && g.result.winner !== ctx.me
-      ? `<div class="result-box"><h4>Vé thắng của ${esc(ctx.name(g.result.winner))}</h4>${drawTicket(g.winTicket, g.result.row)}</div>` : '';
+      ? `<div class="result-box"><h4>Vé thắng của ${esc(ctx.name(g.result.winner))}</h4>${drawTicket(g.winTicket, g.winLook, g.result.row)}</div>` : '';
     area.innerHTML = `<div class="lt-top"><div class="lt-caller">${ball}<div class="lt-recent">${recent}</div></div>
         <div class="lt-pot">🏺 Hũ<br><b>${g.pot.toLocaleString('vi-VN')}</b><small>xu</small></div></div>
       ${winBox}${mine}

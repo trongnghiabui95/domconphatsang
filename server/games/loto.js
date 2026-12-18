@@ -79,7 +79,12 @@ class Loto {
     this.players = this.room.seats().map((p) => p.id).filter((p) => this.room.coinsOf(p) >= TICKET);
     if (!this.players.length) throw new Error(`Cần ít nhất ${TICKET} xu để mua vé`);
     this.tickets = {};
+    this.looks = {};
     this.pot = 0;
+    const off = Math.floor(this.rnd() * 8);
+    this.players.forEach((p, i) => {
+      this.looks[p] = { color: (off + i) % 8, serial: String(1000 + Math.floor(this.rnd() * 9000)) };
+    });
     for (const p of this.players) {
       this.tickets[p] = makeTicket(this.rnd);
       this.room.addCoins(p, -TICKET);
@@ -141,9 +146,11 @@ class Loto {
     return {
       phase: this.phase, players: this.players || [], pot: this.pot || 0, ticketPrice: TICKET,
       ticket: this.tickets && this.tickets[pid] ? this.tickets[pid] : null,
+      look: this.looks && this.looks[pid] ? this.looks[pid] : null,
       called: this.called || [], lastCall: this.lastCall, winner: this.winner, result: this.result,
       results: this.result && this.result.winner ? { [this.result.winner]: this.result.pot } : null,
       winTicket: this.result && this.result.winner ? this.tickets[this.result.winner] : null,
+      winLook: this.result && this.result.winner ? this.looks[this.result.winner] : null,
     };
   }
 }
