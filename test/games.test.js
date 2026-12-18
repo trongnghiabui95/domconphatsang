@@ -124,3 +124,10 @@ test('caro: thắng 5 quân', () => {
   for (let i = 0; i < 5; i++) b[5 + i][10 - i] = 1;
   assert.ok(checkWin(b, 7, 8));
 });
+
+test('xì dách: nhà cái xì dách thì bài non cũng thua x2 như bài thường', () => {
+  const dealer = cards('14s 12h');
+  assert.equal(xd.compare(cards('9s 3h'), dealer), -2);
+  assert.equal(xd.compare(cards('10s 9h'), dealer), -2);
+  assert.equal(xd.compare(cards('9s 3h'), cards('10s 9h')), -1);
+});

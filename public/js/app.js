@@ -1,12 +1,20 @@
 (function () {
   const { esc } = window.GameUI;
   const $ = (s) => document.querySelector(s);
+  let myPid = null; // máy chủ báo về sau khi kết nối (băm từ mã bí mật)
   const store = {
-    get pid() {
-      let id = localStorage.getItem('dom.pid');
-      if (!id) { id = 'p' + crypto.getRandomValues(new Uint32Array(3)).join('').slice(0, 20); localStorage.setItem('dom.pid', id); }
-      return id;
+    // Mã bí mật của trình duyệt này: giữ chỗ và xu khi tải lại trang. Không gửi cho ai khác.
+    get key() {
+      let k = localStorage.getItem('dom.key');
+      if (!k) {
+        k = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, '0')).join('');
+        localStorage.setItem('dom.key', k);
+      }
+      return k;
     },
+    get pid() { return myPid; },
+    get rid() { return sessionStorage.getItem('dom.rid') || ''; },
+    set rid(v) { if (v) sessionStorage.setItem('dom.rid', v); else sessionStorage.removeItem('dom.rid'); },
     get name() { return localStorage.getItem('dom.name') || ''; },
     set name(v) { localStorage.setItem('dom.name', v); },
     get avatar() { return localStorage.getItem('dom.avatar') || '✨'; },
@@ -48,7 +56,8 @@
     duxuan: 'Bản Đóm Du Xuân: đổ xúc xắc, mua đất, thu tiền ghé chơi',
   };
 
-  const socket = io({ auth: { pid: store.pid } });
+  const socket = io({ auth: { key: store.key } });
+  socket.on('hello', (h) => { myPid = h.pid; });
   let games = [];
   let state = null;
   const local = {};
@@ -186,10 +195,13 @@
 
   function enterRoom(code) {
     history.replaceState(null, '', `?room=${code}`);
+    document.body.classList.add('in-room');
     show('#room');
   }
   function backHome() {
     state = null;
+    store.rid = '';
+    document.body.classList.remove('in-room');
     window.Sound && window.Sound.setMode('normal');
     lobbyGame = null;
     history.replaceState(null, '', location.pathname);
@@ -199,6 +211,8 @@
   function backToLobby() {
     const gid = state && state.gameId;
     state = null;
+    store.rid = '';
+    document.body.classList.remove('in-room');
     window.Sound && window.Sound.setMode('normal');
     $('#meBox').innerHTML = '';
     if (gid) openLobby(gid); else backHome();
@@ -365,6 +379,7 @@
   const shownCoins = (m) => (local.coinHold && Date.now() < local.coinHold.until && m.id in local.coinHold.map ? local.coinHold.map[m.id] : m.coins);
 
   socket.on('state', (s) => {
+    if (s.rid) store.rid = s.rid;
     sounds(state, s);
     const prevState = state;
     const prevPhase = lastPhase;
@@ -390,11 +405,13 @@
         local.coinHold = { until: Date.now() + hold, map: Object.fromEntries(((prevState && prevState.members) || []).map((m) => [m.id, m.coins])) };
         setTimeout(() => state && render(), hold + 50);
       }
+      // Caro, cờ tướng hòa: không báo thua.
+      const isDraw = 'winner' in g && g.winner == null && !g.results;
       const mine = g.results && g.results[store.pid];
       const net = typeof mine === 'number' ? mine : mine && mine.net;
       setTimeout(() => {
         if (won) { window.burst('🎆'); popup('win', net); snd('win'); window.Mascot && window.Mascot.say('win'); }
-        else if (inGame && !(net === 0)) { popup('lose', net); snd('lose'); window.Mascot && window.Mascot.say('lose'); }
+        else if (inGame && !(net === 0) && !isDraw) { popup('lose', net); snd('lose'); window.Mascot && window.Mascot.say('lose'); }
       }, wait);
     }
     if ($('#room').classList.contains('hidden')) enterRoom(s.code);
@@ -402,17 +419,33 @@
     render();
   });
 
+  // Thanh báo mất kết nối: hiện suốt lúc rớt mạng, tự ẩn khi nối lại.
+  const netBar = document.createElement('div');
+  netBar.className = 'net-bar hidden';
+  netBar.setAttribute('role', 'status');
+  netBar.textContent = 'Mất kết nối, đang nối lại… Ghế và xu của bạn vẫn được giữ.';
+  document.body.appendChild(netBar);
+  let everConnected = false;
+
   socket.on('connect', () => {
-    // Tự vào lại phòng khi mở link mời hoặc khi rớt mạng.
+    netBar.classList.add('hidden');
+    if (everConnected) toast('Đã nối lại ✨', true);
+    everConnected = true;
+    // Tự vào lại phòng khi mở link mời, tải lại trang hoặc rớt mạng.
     const code = (state && state.code) || new URLSearchParams(location.search).get('room');
     if (code && /^\d{4}$/.test(code)) {
       if (!store.name) { toast('Nhập tên rồi chọn trò để vào bàn nhé!'); return; }
-      socket.emit('join', { code, name: store.name, avatar: store.avatar }, (r) => {
+      socket.emit('join', { code, name: store.name, avatar: store.avatar, rid: (state && state.rid) || store.rid }, (r) => {
         if (!r.ok) { toast(r.error); backHome(); }
       });
     }
   });
+  socket.on('reload', () => location.reload());
+  // Trình duyệt điện thoại hay ngắt kết nối khi để máy ngủ: quay lại tab thì nối ngay.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !socket.connected) socket.connect();
+  });
   const startGame = new URLSearchParams(location.search).get('game');
   if (startGame && store.name) socket.once('games', () => openLobby(startGame));
-  socket.on('disconnect', () => toast('Mất kết nối, đang nối lại…'));
+  socket.on('disconnect', () => { netBar.classList.remove('hidden'); });
 })();

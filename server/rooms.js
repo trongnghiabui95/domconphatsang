@@ -16,6 +16,7 @@ const START_COINS = 1000;
 const BOT_NAMES = ['Đóm Vàng', 'Đóm Xanh', 'Đóm Nhỏ', 'Đóm Lì Xì', 'Đóm Mai', 'Đóm Đào', 'Đóm Bánh Chưng'];
 const MAX_CHAT = 60;
 const ROOM_LIMIT = 24; // tổng người trong phòng, kể cả người xem
+const KICK_BAN_MS = 5 * 60_000; // bị mời ra thì 5 phút sau mới vào lại được
 
 function cleanName(s) {
   return String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20) || 'Đom Đóm';
@@ -33,6 +34,11 @@ class Room {
     this.onChange = onChange;
     this.createdAt = Date.now();
     this.botTimer = null;
+    this.rid = Math.random().toString(36).slice(2, 10); // phân biệt phòng mới trùng mã sau khi máy chủ khởi động lại
+    this.bank = new Map(); // xu của người đã rời, vào lại thì trả lại
+    this.banned = new Map(); // pid -> hết hạn cấm vào lại
+    this.dropTimers = new Map(); // pid -> [hẹn máy chơi thay, hẹn xóa khỏi phòng]
+    this.disposed = false;
   }
 
   get meta() { return this.Game.meta; }
@@ -58,11 +64,20 @@ class Room {
   join(pid, name, avatar, watch = false) {
     let m = this.member(pid);
     if (m) {
+      // Vào lại (tải lại trang, rớt mạng): giành lại ghế, xu và lượt ngay.
+      const wasAway = !m.connected || m.autoBot;
+      this.clearDrop(pid);
       m.connected = true; m.name = cleanName(name) || m.name; m.avatar = avatar || m.avatar;
+      if (m.autoBot) { m.autoBot = false; }
+      if (wasAway) this.log(`${m.name} đã quay lại`);
     } else {
+      const ban = this.banned.get(pid);
+      if (ban && ban > Date.now()) throw new Error('Bạn vừa được mời ra, chờ một lát rồi vào lại nhé');
       if (this.members.length >= ROOM_LIMIT) throw new Error('Phòng đã đầy');
       const seatFree = !watch && this.seats().length < this.meta.maxPlayers && !this.playing();
-      m = { id: pid, name: cleanName(name), coins: START_COINS, isBot: false, connected: true, seat: seatFree, avatar };
+      const coins = this.bank.has(pid) ? this.bank.get(pid) : START_COINS;
+      this.bank.delete(pid);
+      m = { id: pid, name: cleanName(name), coins, isBot: false, connected: true, seat: seatFree, avatar };
       this.members.push(m);
       this.log(`${m.name} vào phòng${m.seat ? '' : ' (đang xem)'}`);
     }
@@ -70,24 +85,70 @@ class Room {
     return m;
   }
 
+  // Bấm "Rời phòng".
   leave(pid) {
     const m = this.member(pid);
     if (!m) return;
+    this.clearDrop(pid);
     if (this.playing() && m.seat) {
       // Đang chơi thì giữ chỗ, cho máy đánh thay.
       m.connected = false;
       m.autoBot = true;
       this.log(`${m.name} rời phòng, Đóm máy chơi thay`);
     } else {
-      this.members = this.members.filter((x) => x.id !== pid);
+      this.remove(m);
       this.log(`${m.name} rời phòng`);
     }
-    if (this.hostId === pid) {
-      const next = this.members.find((x) => !x.isBot && x.connected);
-      this.hostId = next ? next.id : null;
-      if (next) this.log(`${next.name} làm chủ phòng`);
-    }
+    this.passHost(pid);
     this.scheduleBots();
+  }
+
+  // Rớt mạng hoặc tải lại trang: giữ nguyên ghế, xu, quyền chủ phòng một lúc.
+  // Sau GRACE_MS mà chưa về thì máy đánh thay và chuyển chủ phòng; sau HOLD_MS thì mời ra (giữ xu trong "két").
+  drop(pid) {
+    const m = this.member(pid);
+    if (!m || m.isBot) return;
+    m.connected = false;
+    this.clearDrop(pid);
+    const grace = setTimeout(() => {
+      if (this.disposed || m.connected || this.member(pid) !== m) return;
+      if (this.playing() && m.seat && !m.autoBot) {
+        m.autoBot = true;
+        this.log(`${m.name} mất kết nối, Đóm máy chơi thay tới khi quay lại`);
+      }
+      this.passHost(pid);
+      this.scheduleBots();
+      this.onChange(this);
+    }, Room.GRACE_MS);
+    const hold = setTimeout(() => {
+      if (this.disposed || m.connected || this.member(pid) !== m) return;
+      if (this.playing() && m.seat) return; // còn trong ván: để máy chơi hết ván, dọn lúc ván mới
+      this.remove(m);
+      this.dropTimers.delete(pid);
+      this.log(`${m.name} rời phòng`);
+      this.onChange(this);
+    }, Room.HOLD_MS);
+    for (const t of [grace, hold]) if (t.unref) t.unref();
+    this.dropTimers.set(pid, [grace, hold]);
+  }
+
+  clearDrop(pid) {
+    const ts = this.dropTimers.get(pid);
+    if (ts) ts.forEach(clearTimeout);
+    this.dropTimers.delete(pid);
+  }
+
+  remove(m) {
+    this.members = this.members.filter((x) => x !== m);
+    if (!m.isBot) this.bank.set(m.id, m.coins);
+  }
+
+  passHost(pid) {
+    if (this.hostId !== pid) return;
+    const next = this.members.find((x) => !x.isBot && x.connected);
+    if (!next) return; // không ai thì giữ nguyên, người cũ về vẫn là chủ
+    this.hostId = next.id;
+    this.log(`${next.name} làm chủ phòng`);
   }
 
   humans() { return this.members.filter((m) => !m.isBot && m.connected); }
@@ -109,7 +170,9 @@ class Room {
     if (this.playing()) throw new Error('Đang chơi, chờ hết ván');
     const m = this.member(pid);
     if (!m || pid === byPid) throw new Error('Không tìm thấy người này');
-    this.members = this.members.filter((x) => x.id !== pid);
+    this.clearDrop(pid);
+    this.remove(m);
+    this.banned.set(pid, Date.now() + KICK_BAN_MS);
     this.log(`${m.name} được mời ra khỏi bàn`);
     return m;
   }
@@ -126,8 +189,12 @@ class Room {
   start(byPid) {
     if (byPid !== this.hostId) throw new Error('Chỉ chủ phòng được bắt đầu');
     if (this.playing()) throw new Error('Ván đang diễn ra');
-    // Dọn người đã rời trong ván trước.
-    this.members = this.members.filter((m) => m.connected || m.isBot);
+    // Dọn người đã rời trong ván trước; người đang rớt mạng thì cho đứng xem, về rồi ngồi lại.
+    for (const m of [...this.members]) {
+      if (m.connected || m.isBot) continue;
+      if (this.dropTimers.has(m.id) && !m.autoBot) m.seat = false;
+      else { this.clearDrop(m.id); this.remove(m); }
+    }
     for (const m of this.members) m.autoBot = false;
     const n = this.seats().length;
     if (n < this.meta.minPlayers) throw new Error(`Cần ít nhất ${this.meta.minPlayers} người ngồi bàn`);
@@ -184,14 +251,22 @@ class Room {
     if (!m || !(m.isBot || m.autoBot)) return;
     this.botTimer = setTimeout(() => {
       this.botTimer = null;
+      if (this.disposed) return;
+      const cur = this.member(tp);
+      if (!cur || !(cur.isBot || cur.autoBot) || this.game.turnPlayer() !== tp) { this.scheduleBots(); return; }
       try {
         const a = this.game.botAction(tp);
         if (a && typeof a.then === 'function') {
           // Máy nghĩ lâu (cờ tướng mức khó) chạy ở luồng riêng; xong mới đi.
           this.botBusy = true;
-          a.then((act) => { if (act && this.game.turnPlayer() === tp) this.game.handle(tp, act); })
+          a.then((act) => {
+            const m2 = this.member(tp);
+            // Phòng đã đóng, hoặc người chơi đã quay lại và tự đi: bỏ nước máy nghĩ.
+            if (this.disposed || !m2 || !(m2.isBot || m2.autoBot)) return;
+            if (act && this.game.turnPlayer() === tp) this.game.handle(tp, act);
+          })
             .catch((e) => console.error('bot error', e))
-            .finally(() => { this.botBusy = false; this.onChange(this); this.afterMove(); });
+            .finally(() => { this.botBusy = false; if (this.disposed) return; this.onChange(this); this.afterMove(); });
           return;
         }
         if (a) this.game.handle(tp, a);
@@ -207,6 +282,8 @@ class Room {
   }
 
   dispose() {
+    this.disposed = true;
+    for (const pid of [...this.dropTimers.keys()]) this.clearDrop(pid);
     if (this.botTimer) clearTimeout(this.botTimer);
     if (this.tickTimer) clearTimeout(this.tickTimer);
     this.botTimer = null; this.tickTimer = null;
@@ -225,7 +302,7 @@ class Room {
 
   viewFor(pid) {
     return {
-      code: this.code, gameId: this.gameId, meta: this.meta, hostId: this.hostId, you: pid,
+      code: this.code, rid: this.rid, gameId: this.gameId, meta: this.meta, hostId: this.hostId, you: pid,
       members: this.members.map(({ id, name, coins, isBot, connected, seat, avatar, autoBot }) => ({ id, name, coins, isBot, connected, seat, avatar, autoBot })),
       chat: this.chat.slice(-40),
       game: this.game.view(pid),
@@ -233,5 +310,7 @@ class Room {
   }
 }
 Room.BOT_DELAY = 1100;
+Room.GRACE_MS = 20_000; // rớt mạng quá 20 giây thì máy đánh thay
+Room.HOLD_MS = 3 * 60_000; // giữ ghế và xu 3 phút
 
 module.exports = { Room, GAMES, cleanName };

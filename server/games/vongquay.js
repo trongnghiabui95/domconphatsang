@@ -77,7 +77,8 @@ class VongQuay {
   }
   hidden() {
     const g = new Set(this.guessed);
-    return [...new Set(norm(this.puzzle.text).split(''))].filter((c) => !g.has(c));
+    // Chỉ chữ cái mới phải đoán; chữ số (vd. J97) lộ sẵn.
+    return [...new Set(norm(this.puzzle.text).split(''))].filter((c) => /[A-Z]/.test(c) && !g.has(c));
   }
 
   handle(pid, a) {
