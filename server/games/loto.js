@@ -39,7 +39,7 @@ const RHYMES = [
   'Lì xì đỏ thắm trên tay, chúc nhau phát lộc, số {n}!',
   'Pháo hoa nổ sáng trời đêm, ai mà có số {n}?',
   'Đom Đóm bay qua bờ ao, đem theo con số {n}!',
-  'Ong vàng bay tới bay lui, đậu ngay con số {n}!',
+  'Đóm con lập lòe trong đêm, soi ra con số {n}!',
   'Nhìn lên bầu trời đầy sao, tinh tú gọi số {n}!',
   'Xuân sang cả xóm rộn ràng, hô to con số {n}!',
   'Mứt gừng cay cay, mứt dừa ngọt ngọt, ra số {n}!',

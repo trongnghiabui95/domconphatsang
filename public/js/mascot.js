@@ -1,11 +1,11 @@
-// Đóm Ong: linh vật bay lượn góc màn hình, nói nhảm khi bấm, ăn mừng khi thắng.
+// Chú Đóm: linh vật đom đóm bay lượn góc màn hình, nói nhảm khi bấm, ăn mừng khi thắng.
 (function () {
   const el = document.getElementById('mascot');
   const bubble = document.getElementById('mascotBubble');
   const LINES = {
     idle: [
-      'Bzzz… vô bàn đi chờ chi!', 'Năm Mùi chúc cả nhà phát sáng ✨', 'Ai chơi caro hông, Ong chấp 2 nước 🐝',
-      'Lì xì xong chưa mà ngồi đây? 🧧', 'Đom Đóm đâu, điểm danh coi!', 'Ong chỉ chích người thua thôi 😤',
+      'Lập lòe lập lòe… vô bàn đi chờ chi!', 'Năm Mùi chúc cả nhà phát sáng ✨', 'Ai chơi caro hông, Đóm chấp 2 nước 💡',
+      'Lì xì xong chưa mà ngồi đây? 🧧', 'Đom Đóm đâu, điểm danh coi!', 'Đóm chỉ soi đèn cho người thắng thôi 😤',
       'Bánh chưng ăn chưa? Ăn rồi thì đánh bài!', 'Tối nay ai sáng nhất? 💡',
       'Em gì ơi, vô bàn đi! 👋', 'Thiên lý ơi, bàn còn trống ghế nè 🏞️', 'Trạm dừng chân: lì xì xong rồi chơi tiếp 🧧',
       'Nhìn lên bầu trời đi, có tinh tú mang tên J97 đó ⭐',
@@ -16,12 +16,12 @@
     ],
     win: [
       'Sáng nhất đêm nay ✨', 'Đom Đóm lên đèn rồi! 💡', 'Lì xì về túi nha 🧧', 'Gánh team như gánh bánh chưng 💪',
-      'Ong vàng chích nhẹ một phát 🐝', 'Đỉnh nóc kịch trần! 🎆',
+      'Đóm bật đèn pha luôn nè 🔦', 'Đỉnh nóc kịch trần! 🎆',
       'Hoa hải đường nở, lì xì về nhà 🌺', 'Là một thằng con trai, phải thắng vậy chứ! 💪', 'Ngôi sao sáng nhất bàn hôm nay ⭐',
     ],
     lose: [
       'Đom Đóm tắt đèn rồi 😭', 'Hết pin rồi, sạc xíu nha 🔋', 'Ván sau gỡ, Tết còn dài!', 'Thua ván này, thắng ván Tết 🌸',
-      'Không sao, Ong vẫn thương 🐝', 'Bình tĩnh, uống ly trà đá đã 🧊',
+      'Không sao, Đóm vẫn soi đường cho 💡', 'Bình tĩnh, uống ly trà đá đã 🧊',
       'Bạc phận quá trời ơi 😭', 'Sóng gió cuộc đời, chỉ là ván bài thôi 🌊', 'Hồng nhan thì bạc phận, kệ, ván sau gỡ!',
     ],
   };

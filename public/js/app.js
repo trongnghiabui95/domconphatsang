@@ -14,7 +14,7 @@
   };
   const AVATARS = ['✨', '🐐', '🐉', '🧧', '🌸', '🏮', '🎆', '🐱', '🐟', '🍊', '🎋', '🎤'];
   const STICKERS = {
-    sang: 'SÁNG QUÁ ✨', bzz: 'BZZZ 🐝', tatden: 'TẮT ĐÈN 😭', lixi: 'LÌ XÌ ĐÂU 🧧',
+    sang: 'SÁNG QUÁ ✨', bzz: 'LẬP LÒE 💡', tatden: 'TẮT ĐÈN 😭', lixi: 'LÌ XÌ ĐÂU 🧧',
     ganh: 'GÁNH TEAM 💪', chay: 'CHẠY ĐI CHỜ CHI 🏃', hoa: 'HÒA CẢ LÀNG 🤝', non: 'NON QUÁ 🐣',
     tinhtu: 'TINH TÚ J97 ⭐', emgi: 'EM GÌ ƠI 👋', songgio: 'SÓNG GIÓ 🌊', bacphan: 'BẠC PHẬN 😭', thienly: 'THIÊN LÝ ƠI 🏞️',
   };
