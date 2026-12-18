@@ -947,8 +947,17 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
 .dx-mid { display: flex; align-items: center; gap: 12px; }
 .dx-dice { display: flex; gap: 4px; font-size: 52px; line-height: 1; color: #fff; text-shadow: 0 0 10px var(--firefly-soft); }
 .dx-dice.idle { opacity: .35; }
-.dx-dice.roll span { animation: dxRoll .6s ease-out; }
-.dx-dice.roll span + span { animation-delay: .08s; }
+.dx-dice { position: relative; }
+.dx-dice.rolling span { display: inline-block; animation: dxShake .18s infinite alternate; }
+.dx-dice.rolling span + span { animation-delay: .09s; }
+.dx-dice.landed span { animation: dxRoll .45s ease-out; }
+@keyframes dxShake { from { transform: rotate(-18deg) translateY(-4px); } to { transform: rotate(18deg) translateY(3px); } }
+.dx-sum { position: absolute; right: -10px; bottom: -6px; font-size: 16px; background: var(--gold); color: #1b1b1b; border-radius: 999px; padding: 1px 7px; text-shadow: none; }
+.dx-banner { background: rgba(255, 204, 77, .14); border: 1px solid rgba(255, 204, 77, .55); border-radius: 12px; padding: 8px 10px; font-size: 15px; font-weight: 700; display: flex; flex-direction: column; gap: 3px; animation: dxCard .4s ease-out; }
+.dx-pl { position: relative; }
+.dx-delta { position: absolute; right: 8px; top: -12px; font-style: normal; font-weight: 900; font-size: 18px; animation: dxFloat 2.5s ease-out forwards; text-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
+.dx-delta.up { color: #7dff8a; } .dx-delta.down { color: #ff7a8a; }
+@keyframes dxFloat { 0% { opacity: 0; transform: translateY(8px) scale(.7); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
 @keyframes dxRoll { 0% { transform: rotate(-200deg) scale(.4); } 70% { transform: rotate(15deg) scale(1.15); } 100% { transform: none; } }
 .dx-act { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .dx-go { font-size: 17px; padding: 12px 16px; animation: ltPulse 1.4s infinite; }
@@ -993,6 +1002,9 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
   .dx-buy > div { font-size: 11.5px; }
   .dx-buy .btn { padding: 6px 8px; font-size: 13px; }
   .dx-card { font-size: 11.5px; padding: 5px 7px; }
+  .dx-banner { font-size: 11.5px; padding: 5px 7px; }
+  .dx-delta { font-size: 13px; top: -9px; }
+  .dx-sum { font-size: 11px; right: -6px; }
   .dx-pls { gap: 3px; }
   .dx-pl { padding: 3px 5px; column-gap: 4px; }
   .dx-pl .dx-tok { width: 18px; height: 18px; }

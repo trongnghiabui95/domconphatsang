@@ -4,8 +4,7 @@
   const GROUP = ['#8bc34a', '#e2364c', '#f5a623', '#2f9be0', '#9c5bd6', '#ff6fa8'];
   const TOKEN = ['#ffd84d', '#4dd2ff', '#ff7a59', '#b48cff'];
   const FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
-  const STEP_MS = 170;
-
+  
   // Ô thứ i nằm ở hàng/cột nào trên khung 6x6 (đi theo chiều kim đồng hồ từ góc trên trái).
   function spot(i) {
     if (i <= 5) return [1, i + 1];
@@ -52,29 +51,46 @@
     // Vị trí đang vẽ của từng quân, để đi từng bước cho dễ nhìn.
     if (!L.dxShown || L.dxGame !== g.players.join()) { L.dxShown = { ...g.pos }; L.dxGame = g.players.join(); L.dxSeq = g.move ? g.move.seq : 0; }
     const mv = g.move;
+    const TM = g.timing || { dice: 1000, step: 300 };
     if (mv && mv.seq !== L.dxSeq) {
+      const fresh = L.dxSeq !== undefined;
       L.dxSeq = mv.seq;
-      L.dxWalk = { pid: mv.pid, from: mv.from, steps: mv.steps, done: 0, jump: mv.jump, t: Date.now() };
-      L.dxRolled = Date.now();
+      // Xúc xắc lăn xong quân mới đi; thẻ lì xì đưa đi thì bay thẳng.
+      L.dxWalk = fresh ? { pid: mv.pid, from: mv.from, steps: mv.steps, jump: mv.jump, startAt: Date.now() + (mv.jump ? 300 : TM.dice) } : null;
+      if (fresh && !mv.jump) L.dxRolled = Date.now();
+    }
+    // Tiền ai vừa đổi thì hiện số nổi lên.
+    L.dxCash = L.dxCash || {};
+    L.dxDelta = L.dxDelta || {};
+    for (const p of g.players) {
+      if (L.dxCash[p] !== undefined && L.dxCash[p] !== g.cash[p]) L.dxDelta[p] = { v: g.cash[p] - L.dxCash[p], t: Date.now() };
+      L.dxCash[p] = g.cash[p];
     }
     for (const p of g.players) if (!L.dxWalk || L.dxWalk.pid !== p) L.dxShown[p] = g.pos[p];
 
     const meTurn = g.turn === ctx.me && g.phase === 'playing';
     const here = g.turn ? g.board[g.pos[g.turn]] : null;
     if (g.phase === 'ended') ctx.status('Hết cuộc du xuân! Chủ phòng bấm <b>Ván mới</b> để chơi tiếp.');
-    else if (meTurn) ctx.status(g.stage === 'buy' ? `Tới <b>${esc(here.name)}</b>, mua không?` : '<b>Tới lượt bạn</b>, đổ xúc xắc nào!');
-    else ctx.status(`Lượt của <b>${esc(ctx.name(g.turn))}</b>`);
+    else if (meTurn && (g.stage === 'buy' || g.stage === 'roll')) ctx.status(g.stage === 'buy' ? `Tới <b>${esc(here.name)}</b>, mua không?` : '<b>Tới lượt bạn</b>, đổ xúc xắc nào!');
+    else ctx.status(`Lượt của <b>${g.turn === ctx.me ? 'bạn' : esc(ctx.name(g.turn))}</b>${g.stage === 'moving' ? ' · đang đi…' : ''}`);
 
-    const dice = g.dice ? `<div class="dx-dice ${Date.now() - (L.dxRolled || 0) < 700 ? 'roll' : ''}"><span>${FACE[g.dice.a]}</span><span>${FACE[g.dice.b]}</span></div>` : '<div class="dx-dice idle"><span>⚀</span><span>⚀</span></div>';
+    const rolling = Date.now() - (L.dxRolled || 0) < TM.dice;
+    const dice = g.dice ? `<div class="dx-dice ${rolling ? 'rolling' : ''}"><span>${rolling ? FACE[1 + Math.floor(Math.random() * 6)] : FACE[g.dice.a]}</span><span>${rolling ? FACE[1 + Math.floor(Math.random() * 6)] : FACE[g.dice.b]}</span>${!rolling ? `<b class="dx-sum">${g.dice.a + g.dice.b}</b>` : ''}</div>` : '<div class="dx-dice idle"><span>⚀</span><span>⚀</span></div>';
     let actions = '';
     if (meTurn && g.stage === 'roll') actions = '<button class="btn gold dx-go" data-a="roll">🎲 Đổ xúc xắc</button>';
     else if (meTurn && g.stage === 'buy') {
       actions = `<div class="dx-buy"><div><b>${here.icon} ${esc(here.name)}</b><span class="muted">Giá ${here.price} lộc · ghé chơi ${here.rent} (đủ cặp ${here.rent * 2})</span></div>
         <button class="btn gold" data-a="buy">Mua ${here.price}</button><button class="btn ghost" data-a="skip">Bỏ qua</button></div>`;
-    } else if (g.phase === 'playing') actions = `<div class="muted dx-wait">${esc(ctx.name(g.turn))} ${g.stage === 'buy' ? 'đang tính có mua đất không…' : 'chuẩn bị đổ…'}</div>`;
-    const timer = meTurn ? '<div class="dx-timer"><i></i></div>' : '';
+    } else if (g.phase === 'playing') {
+      const who = g.turn === ctx.me ? 'Bạn' : esc(ctx.name(g.turn));
+      actions = `<div class="muted dx-wait">${g.stage === 'buy' ? `${who} đang tính có mua đất không…` : g.stage === 'roll' ? `${who} chuẩn bị đổ…` : g.stage === 'moving' ? `${who} đang đi ${g.dice ? g.dice.a + g.dice.b : ''} bước…` : 'Xem kết quả rồi qua lượt…'}</div>`;
+    }
+    const timer = meTurn && (g.stage === 'roll' || g.stage === 'buy') ? '<div class="dx-timer"><i></i></div>' : '';
 
-    const card = g.card && g.move && g.card.seq === g.move.seq && Date.now() - (L.dxRolled || 0) < 8000
+    const turnEvents = g.dice ? g.events.filter((e) => e.seq >= g.dice.seq).slice(1).filter((e) => !e.text.startsWith('🧧')) : [];
+    const banner = g.phase === 'playing' && (g.stage === 'show' || g.stage === 'buy') && turnEvents.length
+      ? `<div class="dx-banner">${turnEvents.slice(-3).map((e) => `<div>${esc(e.text)}</div>`).join('')}</div>` : '';
+    const card = g.card && g.dice && g.card.seq >= g.dice.seq && g.phase === 'playing' && (g.stage === 'show' || g.stage === 'buy')
       ? `<div class="dx-card ${g.card.v < 0 ? 'bad' : ''}"><b>🧧 ${esc(ctx.name(g.card.pid))} rút lì xì</b><span>${esc(g.card.text)}</span></div>` : '';
 
     const order = g.phase === 'ended' ? [...g.players].sort((a, b) => g.worth[b] - g.worth[a]) : g.players;
@@ -84,6 +100,7 @@
       const win = g.result && g.result.winners.includes(p);
       return `<div class="dx-pl ${p === g.turn ? 'turn' : ''} ${g.out.includes(p) ? 'out' : ''} ${win ? 'win' : ''}" style="--tk:${TOKEN[k]}">
         <span class="dx-tok">${esc((ctx.name(p) || '?').trim().charAt(0).toUpperCase())}</span>
+        ${L.dxDelta[p] && Date.now() - L.dxDelta[p].t < 2500 ? `<i class="dx-delta ${L.dxDelta[p].v > 0 ? 'up' : 'down'}">${L.dxDelta[p].v > 0 ? '+' : ''}${L.dxDelta[p].v}</i>` : ''}
         <span class="nm">${g.phase === 'ended' ? (win ? '🏆 ' : `${i + 1}. `) : ''}${esc(ctx.name(p))}${g.skip[p] ? ' 🚗' : ''}${g.out.includes(p) ? ' 😵' : ''}</span>
         <span class="dx-lands">${lands.map((c) => `<i style="background:${GROUP[c.group]}" title="${esc(c.name)}"></i>`).join('')}</span>
         <b>${g.cash[p]}</b><small class="muted">${g.phase === 'ended' ? `tổng ${g.worth[p]}` : 'lộc'}</small></div>`;
@@ -94,7 +111,7 @@
       <div class="dx-center">
         <div class="dx-head"><span>Vòng <b>${Math.min(g.round, g.maxRounds)}/${g.maxRounds}</b></span><span>Hũ <b>${g.pot} xu</b></span><span title="Hũ Chợ Hoa">💐 <b>${g.jar}</b> lộc</span></div>
         <div class="dx-mid">${dice}<div class="dx-act">${actions}${timer}</div></div>
-        ${card}
+        ${card}${banner}
         <div class="dx-pls">${people}</div>
         <ul class="dx-log">${log}</ul>
       </div></div></div>`;
@@ -109,17 +126,26 @@
     }
     placeTokens();
 
+    // Hoạt cảnh theo thời gian thật: xúc xắc nhảy mặt, rồi quân đi từng ô.
     const w = L.dxWalk;
-    if (w) {
+    if (w || rolling) {
       L.dxAnim = setInterval(() => {
         if (!area.isConnected) return clearInterval(L.dxAnim);
-        if (w.jump) w.done = w.steps;
-        else w.done += 1;
-        L.dxShown[w.pid] = (w.from + Math.min(w.done, w.steps)) % g.board.length;
-        if (w.done >= w.steps) { L.dxShown[w.pid] = g.pos[w.pid]; L.dxWalk = null; clearInterval(L.dxAnim); }
-        placeTokens();
-        window.Sound && window.Sound.play(w.done >= w.steps ? 'stone' : 'click');
-      }, w.jump ? 600 : STEP_MS);
+        const now = Date.now();
+        const dz = area.querySelectorAll('.dx-dice.rolling span');
+        if (now - (L.dxRolled || 0) < TM.dice) dz.forEach((el) => { el.textContent = FACE[1 + Math.floor(Math.random() * 6)]; });
+        else if (dz.length) { const box = area.querySelector('.dx-dice'); box.classList.remove('rolling'); box.classList.add('landed'); dz[0].textContent = FACE[g.dice.a]; dz[1].textContent = FACE[g.dice.b]; box.insertAdjacentHTML('beforeend', `<b class="dx-sum">${g.dice.a + g.dice.b}</b>`); }
+        if (!w) { if (now - (L.dxRolled || 0) >= TM.dice) clearInterval(L.dxAnim); return; }
+        if (now < w.startAt) return;
+        const done = w.jump ? w.steps : Math.min(w.steps, 1 + Math.floor((now - w.startAt) / TM.step));
+        const at = (w.from + done) % g.board.length;
+        if (at !== L.dxShown[w.pid]) {
+          L.dxShown[w.pid] = at;
+          placeTokens();
+          window.Sound && window.Sound.play(done >= w.steps ? 'stone' : 'click');
+        }
+        if (done >= w.steps) { L.dxShown[w.pid] = g.pos[w.pid]; L.dxWalk = null; clearInterval(L.dxAnim); placeTokens(); }
+      }, 60);
     }
 
     if (meTurn) {
