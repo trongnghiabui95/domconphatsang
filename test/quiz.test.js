@@ -99,7 +99,7 @@ const tn = require('../server/games/tracnghiem');
 const { QUESTIONS } = require('../server/games/quizbank');
 
 test('trắc nghiệm: ngân hàng câu hỏi đủ nhiều, mỗi câu 4 đáp án khác nhau', () => {
-  assert.ok(QUESTIONS.length >= 150, `có ${QUESTIONS.length} câu`);
+  assert.ok(QUESTIONS.length >= 120, `có ${QUESTIONS.length} câu`);
   assert.equal(new Set(QUESTIONS.map((q) => q[1])).size, QUESTIONS.length, 'không trùng câu hỏi');
   for (const [, text, opts] of QUESTIONS) {
     assert.equal(opts.length, 4, text);

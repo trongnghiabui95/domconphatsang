@@ -214,7 +214,7 @@
       ctx.status(`Mỗi người góp ${g.entry} xu, ${g.rounds} câu hỏi. Chủ phòng bấm <b>Bắt đầu</b>.`);
       area.innerHTML = `<div class="dg-intro"><div class="tn-logo">❓<span>A</span><span>B</span><span>C</span><span>D</span></div>
         <p class="muted">Cả bàn cùng trả lời câu hỏi 4 đáp án trong ${g.answerMs / 1000} giây. Đúng được 500 điểm, trả lời càng nhanh thưởng thêm tới 500 điểm,
-        đúng liên tiếp từ 3 câu được thêm 100. Chủ đề: Tết, ẩm thực, địa lý, lịch sử, văn học, âm nhạc, phim, khoa học, thế giới, văn phòng và toán nhanh.
+        đúng liên tiếp từ 3 câu được thêm 100. Toàn câu hỏi vui về đời sống: đố mẹo, văn phòng, ăn uống, Tết, mạng xã hội, tình huống hài, Đóm và J97, toán vui.
         Hết ${g.rounds} câu, ai nhiều điểm nhất ăn cả hũ.</p></div>`;
       return;
     }
