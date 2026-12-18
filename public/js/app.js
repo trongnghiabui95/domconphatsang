@@ -190,6 +190,7 @@
   }
   function backHome() {
     state = null;
+    window.Sound && window.Sound.setMode('normal');
     lobbyGame = null;
     history.replaceState(null, '', location.pathname);
     show('#home');
@@ -198,6 +199,7 @@
   function backToLobby() {
     const gid = state && state.gameId;
     state = null;
+    window.Sound && window.Sound.setMode('normal');
     $('#meBox').innerHTML = '';
     if (gid) openLobby(gid); else backHome();
   }
@@ -312,6 +314,8 @@
     renderMembers();
     renderChat();
     window.GameUI[state.gameId]($('#gameArea'), state.game, ctx);
+    // Lô tô đang hô số thì đổi sang nhạc hội chợ.
+    window.Sound && window.Sound.setMode(state.gameId === 'loto' && state.game.phase === 'playing' ? 'fair' : 'normal');
   }
 
     // Phát tiếng động theo thay đổi trạng thái trò chơi.
@@ -326,7 +330,7 @@
       case 'cotuong': if (JSON.stringify(a.last) !== JSON.stringify(b.last) && b.last) snd('piece'); break;
       case 'tienlen': if (JSON.stringify(a.table) !== JSON.stringify(b.table) && b.table) snd('card'); break;
       case 'phom': if (JSON.stringify(a.lastDiscard) !== JSON.stringify(b.lastDiscard) || a.deck !== b.deck) snd('card'); break;
-      case 'loto': if (b.lastCall && (!a.lastCall || a.lastCall.t !== b.lastCall.t)) snd('chip'); break;
+      case 'loto': break; // tiếng kèn hô số phát trong games2.js
       case 'vongquay':
         if (b.guessed && a.guessed && b.guessed.length > a.guessed.length && b.round === a.round) setTimeout(() => snd(b.event && /có \d+ chữ|giải đúng/.test(b.event.text) ? 'pop' : 'error'), 100);
         if (b.stage === 'solved' && a.stage !== 'solved') snd('win');

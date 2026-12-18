@@ -83,8 +83,14 @@
       const v = speechSynthesis.getVoices().find((x) => /^vi/i.test(x.lang));
       if (v) u.voice = v;
       u.rate = 1.05;
+      const S = window.Sound;
+      u.onstart = () => S && S.duck(true);
+      u.onend = u.onerror = () => S && S.duck(false);
       speechSynthesis.cancel();
-      speechSynthesis.speak(u);
+      // Kèn tò te hội chợ trước, rồi nhà cái mới hô.
+      if (S) S.play('call');
+      clearTimeout(speak.timer);
+      speak.timer = setTimeout(() => speechSynthesis.speak(u), S ? 650 : 0);
     } catch (_) { /* trình duyệt không hỗ trợ */ }
   }
   function loto(area, g, ctx) {
@@ -102,6 +108,7 @@
     if (g.lastCall && g.lastCall.t !== spokenAt) {
       spokenAt = g.lastCall.t;
       if (g.phase === 'playing' && voiceOn) speak(g.lastCall.text);
+      else if (g.phase === 'playing' && window.Sound) window.Sound.play('call');
     }
     const ticket = g.ticket;
     const rowDone = (row) => row.filter((v) => v).every((v) => called.has(v));

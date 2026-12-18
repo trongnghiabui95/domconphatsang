@@ -62,8 +62,60 @@
   const BASS = ['C4', 'C4', 'A4', 'A4', 'G4', 'G4', 'C4', 'C4']; // mỗi ô nhịp một nốt (hạ quãng tám)
   const STEP = 0.2; // giây mỗi nốt móc đơn
 
+  /* ----- Nhạc hội chợ cho lô tô: đàn organ + trống cha-cha nhún nhảy, tự soạn ----- */
+  const FAIR = [
+    'C5', '_', 'E5', 'G5', 'A5', '_', 'G5', 'E5', 'D5', '_', 'E5', 'D5', 'C5', '_', 'A4', '_',
+    'C5', '_', 'D5', 'E5', 'G5', '_', 'E5', 'G5', 'A5', '_', 'C6', 'A5', 'G5', '_', '_', '_',
+    'A5', '_', 'G5', 'A5', 'C6', '_', 'A5', 'G5', 'E5', '_', 'G5', 'E5', 'D5', '_', 'C5', '_',
+    'D5', '_', 'E5', 'G5', 'E5', 'D5', 'C5', 'D5', 'C5', '_', 'G4', 'A4', 'C5', '_', '_', '_',
+  ];
+  const FAIR_BASS = ['C4', 'C4', 'A4', 'A4', 'G4', 'G4', 'C4', 'G4'];
+  const FAIR_STEP = 0.16;
+  // Đàn organ điện tử kiểu ban nhạc hội chợ: sóng vuông + răng cưa qua lọc thấp, rung nhẹ.
+  function organ(freq, t, dur, vol, out = musicGain) {
+    const g = ctx.createGain(), f = ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = 2600; f.Q.value = 0.7;
+    const lfo = ctx.createOscillator(), lg = ctx.createGain();
+    lfo.frequency.value = 6; lg.gain.value = freq * 0.006;
+    [['square', 1, 0.5], ['sawtooth', 2, 0.25], ['sine', 0.5, 0.5]].forEach(([type, mul, v]) => {
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq * mul, t); og.gain.value = v;
+      lfo.connect(lg); lg.connect(o.frequency);
+      o.connect(og); og.connect(f); o.start(t); o.stop(t + dur + 0.05);
+    });
+    lfo.start(t); lfo.stop(t + dur + 0.05);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+    g.gain.setValueAtTime(vol * 0.8, t + dur * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    f.connect(g); g.connect(out);
+  }
+  function kick(t, out = musicGain) { tone(130, t, 0.22, 0.6, 'sine', out, 45); }
+  function fairStep(i, t) {
+    const n = FAIR[i % FAIR.length];
+    if (n !== '_') organ(N[n], t, FAIR_STEP * 1.7, 0.16);
+    const bar = Math.floor((i % FAIR.length) / 8);
+    const root = N[FAIR_BASS[bar % FAIR_BASS.length]] / 2;
+    const b = i % 8;
+    // Bass nhún: gốc - quãng năm - gốc - quãng năm.
+    if (b === 0 || b === 4) pluck(b === 0 ? root : root * 1.5, t, 0.35, 0.5);
+    if (b === 6 || b === 7) pluck(root * (b === 6 ? 1.5 : 1.68), t, 0.2, 0.35);
+    // Hợp âm đệm nảy ở phách nghịch.
+    if (b === 2 || b === 6) [1, 1.25, 1.5].forEach((m) => organ(root * 2 * m, t, 0.12, 0.05));
+    // Trống cha-cha: trống cái phách 1 và 3, trống con phách 2 và 4, chũm chọe mỗi nửa phách, "cha-cha" cuối ô.
+    if (b === 0 || b === 4) kick(t);
+    if (b === 2 || b === 6) noise(t, 0.12, 0.35, musicGain, 1800, 0.8);
+    noise(t, 0.03, b % 2 ? 0.08 : 0.14, musicGain, 8000, 1.5);
+    if (b === 7) { noise(t, 0.05, 0.25, musicGain, 2600, 4); noise(t + FAIR_STEP / 2, 0.05, 0.25, musicGain, 2600, 4); }
+    if (b === 3) tone(800, t, 0.06, 0.12, 'square', musicGain, 780); // mõ gõ
+  }
+
+  let mode = 'normal', wantMode = 'normal';
   function schedule() {
     while (nextTime < ctx.currentTime + 0.6) {
+      // Chỉ đổi bài ở đầu ô nhịp cho khỏi hụt nhịp.
+      if (wantMode !== mode && step % 8 === 0) { mode = wantMode; step = 0; }
+      if (mode === 'fair') { fairStep(step, nextTime); step++; nextTime += FAIR_STEP; continue; }
       const i = step % MELODY.length;
       const n = MELODY[i];
       if (n !== '_') pluck(N[n], nextTime, 0.8, 0.35, musicGain, i % 8 === 0);
@@ -85,6 +137,18 @@
     musicTimer = setInterval(schedule, 120);
   }
   function stopMusic() { clearInterval(musicTimer); musicTimer = null; }
+  function setMode(m) {
+    wantMode = m === 'fair' ? 'fair' : 'normal';
+    if (ctx && musicTimer && wantMode !== mode && step % 8 !== 0) step = Math.ceil(step / 8) * 8; // vào bài mới ngay ô kế
+  }
+  // Hạ nhỏ nhạc khi nhà cái đang hô cho nghe rõ.
+  function duck(on) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    musicGain.gain.cancelScheduledValues(t);
+    musicGain.gain.setValueAtTime(musicGain.gain.value, t);
+    musicGain.gain.linearRampToValueAtTime(on ? 0.07 : 0.22, t + (on ? 0.15 : 0.6));
+  }
 
   /* ----- Tiếng động ----- */
   const SFX = {
@@ -102,6 +166,8 @@
       for (let i = 0; i < 6; i++) noise(t + 0.7 + i * 0.09 + Math.random() * 0.05, 0.08, 0.7, sfxGain, 2500, 0.6); // pháo nổ lách tách
     },
     lose: (t) => ['G4', 'E4', 'D4', 'C4'].forEach((n, i) => tone(N[n], t + i * 0.2, 0.35, 0.35, 'triangle', sfxGain, N[n] * 0.97)),
+    // Kèn "tò te" mở màn trước mỗi lần hô số.
+    call: (t) => ['G4', 'C5', 'E5', 'G5'].forEach((n, i) => organ(N[n], t + i * 0.09, i === 3 ? 0.45 : 0.12, 0.3, sfxGain)),
     error: (t) => tone(180, t, 0.15, 0.3, 'square', sfxGain, 140),
   };
   function play(name) {
@@ -142,5 +208,5 @@
     drawToggles();
   });
   drawToggles();
-  window.Sound = { play };
+  window.Sound = { play, setMode, duck };
 })();
