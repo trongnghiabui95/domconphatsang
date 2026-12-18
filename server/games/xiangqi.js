@@ -1,6 +1,7 @@
 'use strict';
 // Cờ tướng. Bàn 10 hàng x 9 cột; hàng 0 phía Đen (trên), hàng 9 phía Đỏ (dưới).
 // Quân: K tướng, A sĩ, E tượng, H mã, R xe, C pháo, P tốt.
+const { think, LEVELS } = require('./xqengine');
 const ROWS = 10, COLS = 9;
 const VALUE = { K: 10000, R: 90, C: 45, H: 40, E: 20, A: 20, P: 10 };
 
@@ -177,9 +178,34 @@ function bestMove(b, col, depth = 3) {
   return best;
 }
 
+// Đóm máy suy nghĩ trong luồng riêng (worker) để các bàn khác không bị khựng.
+let worker = null, reqId = 0;
+const pending = new Map();
+function askWorker(board, turn, opts) {
+  try {
+    if (!worker) {
+      const { Worker } = require('worker_threads');
+      worker = new Worker(require('path').join(__dirname, 'xqworker.js'));
+      worker.unref();
+      worker.on('message', ({ id, res, error }) => {
+        const p = pending.get(id); if (!p) return;
+        pending.delete(id);
+        if (error) p.reject(new Error(error)); else p.resolve(res);
+      });
+      const fail = (e) => { for (const p of pending.values()) p.reject(e || new Error('worker stopped')); pending.clear(); worker = null; };
+      worker.on('error', fail);
+      worker.on('exit', () => fail());
+    }
+    const id = ++reqId;
+    return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); worker.postMessage({ id, board, turn, opts }); });
+  } catch (e) {
+    return Promise.resolve(think(board, turn, opts));
+  }
+}
+
 class Xiangqi {
   static meta = { id: 'cotuong', name: 'Cờ Tướng', minPlayers: 2, maxPlayers: 2, bots: true, icon: '帥' };
-  constructor(room) { this.room = room; this.phase = 'waiting'; }
+  constructor(room) { this.room = room; this.phase = 'waiting'; this.level = 'kho'; }
 
   start() {
     this.players = this.room.seats().map((p) => p.id); // [đỏ, đen]
@@ -199,9 +225,11 @@ class Xiangqi {
   turnPlayer() { return this.phase === 'playing' ? this.players[this.turn === 'r' ? 0 : 1] : null; }
 
   handle(pid, a) {
+    if (a && a.type === 'level' && this.phase !== 'playing') return this.setLevel(pid, a.level);
     if (this.phase !== 'playing') throw new Error('Ván chưa bắt đầu');
     const col = this.colorOf(pid);
     if (!col) throw new Error('Bạn đang xem, không phải người chơi');
+    if (a.type === 'level') throw new Error('Đang chơi, chờ hết ván mới đổi mức');
     if (a.type === 'resign') {
       return this.finish(this.players[col === 'r' ? 1 : 0], `${this.room.nameOf(pid)} xin thua`);
     }
@@ -229,18 +257,41 @@ class Xiangqi {
     this.room.log(msg);
   }
 
+  setLevel(pid, level) {
+    if (pid !== this.room.hostId) throw new Error('Chỉ chủ phòng chọn mức máy');
+    if (!LEVELS[level]) throw new Error('Mức không hợp lệ');
+    this.level = level;
+    this.room.log(`Đóm máy cờ tướng chuyển sang mức ${LEVELS[level].name}`);
+  }
+
+  botOpts() { return { level: this.level, history: this.history.map((h) => h.m), legal: this.legal }; }
+
+  // Trả về Promise: phòng chờ máy nghĩ xong rồi mới đi.
   botAction(pid) {
     if (this.turnPlayer() !== pid) return null;
-    const m = bestMove(this.board, this.turn, 3);
-    return m && { type: 'move', fr: m[0], fc: m[1], tr: m[2], tc: m[3] };
+    const ply = this.history.length, board = this.board;
+    return askWorker(this.board, this.turn, this.botOpts()).then((r) => {
+      if (!r || this.phase !== 'playing' || this.turnPlayer() !== pid || this.history.length !== ply || this.board !== board) return null;
+      const m = r.move;
+      return { type: 'move', fr: m[0], fc: m[1], tr: m[2], tc: m[3] };
+    });
   }
+
+  // Máy nghĩ ngay trong luồng chính (dùng cho test).
+  botActionSync(pid, opts = {}) {
+    const r = think(this.board, this.turn, { ...this.botOpts(), ...opts });
+    return r && { type: 'move', fr: r.move[0], fc: r.move[1], tr: r.move[2], tc: r.move[3] };
+  }
+
+  botPace() { return this.level === 'kho' ? 0.3 : 0.6; }
 
   view(pid) {
     const mine = this.phase === 'playing' && this.turnPlayer() === pid;
     return {
       phase: this.phase, board: this.board, players: this.players, turn: this.turnPlayer(),
       turnColor: this.turn, last: this.last, check: this.check, winner: this.winner, result: this.result,
-      legal: mine ? this.legal : [],
+      legal: mine ? this.legal : [], level: this.level,
+      levels: Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name])),
     };
   }
 }

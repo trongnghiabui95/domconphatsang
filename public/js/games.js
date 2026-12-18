@@ -34,7 +34,7 @@
       const cls = [v === 0 ? 'x' : v === 1 ? 'o' : '', last ? 'last' : '', wl.has(r * 100 + c) ? 'wl' : ''].join(' ');
       cells += `<button class="${cls}" data-r="${r}" data-c="${c}" ${v !== null || !myTurn ? 'disabled' : ''} aria-label="Hàng ${r + 1} cột ${c + 1}${v === 0 ? ', X' : v === 1 ? ', O' : ''}">${v === 0 ? MARK_X : v === 1 ? MARK_O : ''}</button>`;
     }
-    area.innerHTML = `
+    area.innerHTML = `${xqLevelBar(g, ctx)}
       <div class="vs"><span class="${g.turn === p0 ? 'on' : ''}"><i class="vs-x">${MARK_X}</i> ${esc(ctx.name(p0))}</span><span>vs</span><span class="${g.turn === p1 ? 'on' : ''}"><i class="vs-o">${MARK_O}</i> ${esc(ctx.name(p1))}</span></div>
       <div class="caro" style="grid-template-columns:repeat(${g.size},1fr)">${cells}</div>
       ${g.phase === 'playing' && (g.players || []).includes(ctx.me) ? '<div class="actions"><button class="btn ghost small" data-resign>Xin thua</button></div>' : ''}`;
@@ -42,6 +42,7 @@
       const b = e.target.closest('button[data-r]');
       if (b && !b.disabled) ctx.act({ type: 'move', r: +b.dataset.r, c: +b.dataset.c });
     };
+    xqLevelClick(area, ctx);
     const rs = area.querySelector('[data-resign]');
     if (rs) rs.onclick = () => confirm('Xin thua ván này?') && ctx.act({ type: 'resign' });
   }
@@ -66,11 +67,23 @@
     s += '<text x="650" y="515" font-size="44" fill="#8a4b12" text-anchor="middle" font-family="serif">漢 界</text></svg>';
     return s;
   }
+  // Chủ bàn chọn độ khó của Đóm máy khi chưa vào ván.
+  const XQ_LV_NOTE = { de: 'nghĩ 2 nước, hay đi lỏng', vua: 'tính 4 nước, biết khai cuộc', kho: 'tính sâu 7–9 nước, biết khai cuộc' };
+  function xqLevelBar(g, ctx) {
+    if (!g.levels || g.phase === 'playing') return '';
+    const host = ctx.isHost;
+    return `<div class="tp-bar xq-lv"><div class="tp-head"><b>Độ khó Đóm máy</b><span class="muted">${esc(XQ_LV_NOTE[g.level] || '')}</span></div>
+      <div class="tp-chips">${Object.entries(g.levels).map(([k, n]) => `<button class="tp-chip ${g.level === k ? 'on' : ''}" data-lv="${k}" ${host ? '' : 'disabled'}>${k === 'kho' ? '🔥 ' : ''}${esc(n)}</button>`).join('')}</div></div>`;
+  }
+  function xqLevelClick(area, ctx) {
+    area.querySelectorAll('[data-lv]').forEach((b) => { b.onclick = () => !b.disabled && ctx.act({ type: 'level', level: b.dataset.lv }); });
+  }
   function cotuong(area, g, ctx) {
     const [red, black] = g.players || [];
     if (g.phase === 'waiting') {
       ctx.status('Cần 2 người ngồi bàn. Chủ phòng bấm <b>Bắt đầu</b> (có thể đấu với Đóm máy).');
-      area.innerHTML = `<div class="xq-wrap"><div class="xq">${xqBoardSVG()}</div></div>`;
+      area.innerHTML = `${xqLevelBar(g, ctx)}<div class="xq-wrap"><div class="xq">${xqBoardSVG()}</div></div>`;
+      xqLevelClick(area, ctx);
       return;
     }
     const flip = ctx.me === black; // người cầm quân đen nhìn từ phía mình
@@ -92,8 +105,8 @@
       html += `<button class="dot ${g.board[m[2]][m[3]] ? 'cap' : ''}" style="${pos(m[2], m[3])}" data-to="${m[2]},${m[3]}" aria-label="Đi tới"></button>`;
     }
     ctx.status(g.phase === 'ended' ? `<b>${esc(g.result)}</b>`
-      : `${myTurn ? '<b>Tới lượt bạn!</b>' : `Lượt <b>${esc(ctx.name(g.turn))}</b> (${g.turnColor === 'r' ? 'Đỏ' : 'Đen'})`}${g.check ? ' · <span class="check-flag">Chiếu tướng!</span>' : ''}`);
-    area.innerHTML = `
+      : `${myTurn ? '<b>Tới lượt bạn!</b>' : `Lượt <b>${esc(ctx.name(g.turn))}</b> (${g.turnColor === 'r' ? 'Đỏ' : 'Đen'})${ctx.member(g.turn) && ctx.member(g.turn).isBot ? ' · đang nghĩ… 🤔' : ''}`}${g.check ? ' · <span class="check-flag">Chiếu tướng!</span>' : ''}`);
+    area.innerHTML = `${xqLevelBar(g, ctx)}
       <div class="vs"><span class="${g.turnColor === 'r' && g.phase === 'playing' ? 'on' : ''}" style="color:#ff8b9b">● Đỏ: ${esc(ctx.name(red))}</span><span>vs</span><span class="${g.turnColor === 'b' && g.phase === 'playing' ? 'on' : ''}">● Đen: ${esc(ctx.name(black))}</span></div>
       <div class="xq-wrap"><div class="xq">${xqBoardSVG()}${html}</div></div>
       ${g.phase === 'playing' && (g.players || []).includes(ctx.me) ? '<div class="actions"><button class="btn ghost small" data-resign>Xin thua</button></div>' : ''}`;
@@ -114,6 +127,7 @@
         ctx.rerender();
       }
     };
+    xqLevelClick(area, ctx);
     const rs = area.querySelector('[data-resign]');
     if (rs) rs.onclick = () => confirm('Xin thua ván này?') && ctx.act({ type: 'resign' });
   }
