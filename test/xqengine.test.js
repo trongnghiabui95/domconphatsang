@@ -68,3 +68,32 @@ test('chủ bàn đổi mức máy, Đóm máy đi được ván ngắn', () => 
   }
   assert.equal(g.history.length, 12);
 });
+
+test('ghi nước đi kiểu Việt', () => {
+  const b = xq.initialBoard();
+  assert.equal(xq.notation(b, [7, 7, 7, 4]), 'Pháo 2 bình 5');
+  assert.equal(xq.notation(b, [0, 7, 2, 6]), 'Mã 8 tiến 7');
+  assert.equal(xq.notation(b, [9, 2, 7, 4]), 'Tượng 7 tiến 5');
+  assert.equal(xq.notation(b, [9, 8, 7, 8]), 'Xe 1 tiến 2');
+  b[5][4] = { t: 'R', c: 'r' }; b[9][4] = null; b[9][4] = { t: 'K', c: 'r' };
+  b[8][4] = { t: 'R', c: 'r' };
+  assert.equal(xq.notation(b, [5, 4, 4, 4]), 'Xe trước tiến 1');
+  assert.equal(xq.notation(b, [8, 4, 8, 3]), 'Xe sau bình 6');
+});
+
+test('đồng hồ: hết giờ thì thua, mỗi nước cộng giờ', () => {
+  const members = [{ id: 'a', name: 'A', coins: 500, seat: true }, { id: 'b', name: 'B', coins: 500, seat: true }];
+  const room = { hostId: 'a', seats: () => members, nameOf: (id) => id, transfer() {}, log() {} };
+  const g = new xq.Xiangqi(room);
+  g.handle('a', { type: 'clock', minutes: 5 });
+  g.start();
+  assert.equal(g.timeLeft().r, 300000);
+  g.handle('a', { type: 'move', fr: 7, fc: 7, tr: 7, tc: 4 });
+  assert.ok(g.clock.r > 300000 && g.clock.r <= 303000);
+  assert.equal(g.moves === undefined, true);
+  assert.equal(g.view('a').moves[0].text, 'Pháo 2 bình 5');
+  g.turnStart -= 400000; // đen ngồi quá giờ
+  g.tick();
+  assert.equal(g.phase, 'ended');
+  assert.equal(g.winner, 'a');
+});
