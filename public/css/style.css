@@ -151,7 +151,7 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
 .room-title { font-size: 17px; }
 .code { color: var(--firefly); letter-spacing: 2px; text-shadow: 0 0 10px var(--firefly-soft); }
 .room-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
-@media (max-width: 900px) { .room-layout { grid-template-columns: 1fr; } .top { padding: 12px 70px; } }
+@media (max-width: 900px) { .room-layout { grid-template-columns: minmax(0, 1fr); } .top { padding: 12px 70px; } }
 @media (max-width: 520px) { .lantern { display: none; } .top { padding: 12px 14px; } .logo-text { font-size: 17px; } }
 .stage { min-width: 0; }
 .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; min-height: 38px; }
@@ -763,7 +763,8 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
 .vq-wheel svg { display: block; width: 100%; height: 100%; }
 .vq-pointer { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); width: 0; height: 0;
   border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 30px solid var(--firefly); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
-.vq-spin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 16px; padding: 12px 18px; border-radius: 50%; width: 86px; height: 86px; animation: ltPulse 1s infinite; }
+.vq-spin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 16px; padding: 12px 18px; border-radius: 50%; width: 86px; height: 86px; animation: vqPulse 1s infinite; }
+@keyframes vqPulse { 50% { transform: translate(-50%, -50%) scale(1.06); } }
 .vq-side { flex: 1 1 260px; max-width: 460px; }
 .vq-head { color: var(--muted); font-size: 13px; }
 .vq-head b { color: var(--gold); }
@@ -1018,3 +1019,11 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
 /* Xì dách: nhà nào đang được nhà cái xét bài thì nổi bật */
 .seat.xd-checking { transform: translateY(-4px) scale(1.04); transition: transform .25s; box-shadow: 0 0 22px var(--firefly), 0 0 0 2px var(--gold); }
 .seat.xd-checking .nm::after { content: ' 👀'; }
+
+/* Thanh báo mất kết nối */
+.net-bar { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 1000; max-width: calc(100% - 24px);
+  background: #3b1220; color: #ffe9a8; border: 1px solid var(--gold); border-radius: 999px; padding: 8px 16px; font-size: 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .45); text-align: center; }
+.net-bar.hidden { display: none; }
+/* Điện thoại: đang trong bàn thì cất linh vật để khỏi che quân bài, ô cờ */
+@media (max-width: 700px) { body.in-room .mascot { display: none; } }

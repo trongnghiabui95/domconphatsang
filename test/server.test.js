@@ -2,13 +2,15 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { io: connect } = require('socket.io-client');
-const { createServer } = require('../server');
+const { createServer, pidOf } = require('../server');
 const { Room } = require('../server/rooms');
 
 Room.BOT_DELAY = 5;
 
-function client(url, pid) {
-  const s = connect(url, { auth: { pid }, transports: ['websocket'], forceNew: true });
+const key = (name) => `test-key-${name}-0123456789`;
+function client(url, name) {
+  const s = connect(url, { auth: { key: key(name) }, transports: ['websocket'], forceNew: true });
+  s.pid = pidOf(key(name));
   s.call = (ev, p = {}) => new Promise((res) => s.emit(ev, p, res));
   s.next = () => new Promise((res) => s.once('state', res));
   return s;
@@ -36,8 +38,8 @@ test('hai người vào phòng tiến lên, thêm máy và chơi', async () => {
     assert.equal(s.members.length, 3);
     // Người không tới lượt thì bị từ chối.
     const room = rooms.get(r1.code);
-    const notTurn = ['player-aaaa1', 'player-bbbb2'].find((p) => p !== room.game.turnPlayer());
-    const res = await (notTurn === 'player-aaaa1' ? a : b).call('action', { type: 'pass' });
+    const notTurn = [a, b].find((c) => c.pid !== room.game.turnPlayer());
+    const res = await notTurn.call('action', { type: 'pass' });
     assert.equal(res.ok, false);
     // Cho hai người cũng do máy đánh để ván chạy hết.
     for (const m of room.members) m.autoBot = true;
@@ -72,5 +74,102 @@ test('bầu cua: đặt cược và mở bát', async () => {
   } finally {
     a.close();
     await new Promise((r) => server.close(r));
+  }
+});
+
+async function setup() {
+  const { server, rooms } = createServer();
+  await new Promise((r) => server.listen(0, r));
+  const url = `http://localhost:${server.address().port}`;
+  const stop = async (...cs) => {
+    cs.forEach((c) => c.close());
+    for (const r of rooms.values()) r.dispose();
+    await new Promise((r) => server.close(r));
+  };
+  return { url, rooms, stop };
+}
+
+test('tải lại trang giữa ván: giữ ghế, máy chỉ đánh thay khi quá hạn, vào lại thì giành lại lượt', async () => {
+  const { url, rooms, stop } = await setup();
+  const oldGrace = Room.GRACE_MS;
+  Room.GRACE_MS = 60;
+  const a = client(url, 'reco-a');
+  const b = client(url, 'reco-b');
+  let a2;
+  try {
+    const { code } = await a.call('create', { gameId: 'tienlen', name: 'An' });
+    assert.ok((await b.call('join', { code, name: 'Bình' })).ok);
+    assert.ok((await a.call('start')).ok);
+    const room = rooms.get(code);
+    a.close();
+    await wait(20);
+    let m = room.member(a.pid);
+    assert.equal(m.connected, false);
+    assert.ok(!m.autoBot, 'chưa quá hạn thì máy chưa đánh thay');
+    assert.equal(room.hostId, a.pid, 'vẫn giữ chủ phòng trong lúc chờ');
+    await wait(120);
+    assert.equal(room.member(a.pid).autoBot, true, 'quá hạn thì máy đánh thay');
+    assert.equal(room.hostId, b.pid, 'quá hạn thì chuyển chủ phòng');
+    a2 = client(url, 'reco-a'); // cùng trình duyệt, cùng mã bí mật
+    assert.ok((await a2.call('join', { code, name: 'An' })).ok);
+    m = room.member(a.pid);
+    assert.equal(m.connected, true);
+    assert.equal(m.autoBot, false, 'vào lại thì máy thôi đánh thay');
+    assert.equal(room.seats().length, 2);
+  } finally {
+    Room.GRACE_MS = oldGrace;
+    await stop(b, ...(a2 ? [a2] : []));
+  }
+});
+
+test('biết pid người khác cũng không mạo danh được', async () => {
+  const { url, rooms, stop } = await setup();
+  const a = client(url, 'victim');
+  let evil;
+  try {
+    const { code } = await a.call('create', { gameId: 'tienlen', name: 'An' });
+    const victimPid = rooms.get(code).hostId;
+    evil = connect(url, { auth: { key: `${victimPid}-padding` }, transports: ['websocket'], forceNew: true });
+    evil.call = (ev, p = {}) => new Promise((res) => evil.emit(ev, p, res));
+    assert.ok((await evil.call('join', { code, name: 'Giả' })).ok);
+    assert.equal(rooms.get(code).members.length, 2, 'kẻ giả là một người khác');
+    assert.notEqual(pidOf(victimPid), victimPid);
+  } finally {
+    await stop(a, ...(evil ? [evil] : []));
+  }
+});
+
+test('rời rồi vào lại giữ nguyên xu; bị mời ra thì tạm thời không vào lại được', async () => {
+  const { url, rooms, stop } = await setup();
+  const a = client(url, 'bank-a');
+  const b = client(url, 'bank-b');
+  try {
+    const { code } = await a.call('create', { gameId: 'baucua', name: 'Cái' });
+    assert.ok((await b.call('join', { code, name: 'Khách' })).ok);
+    rooms.get(code).member(b.pid).coins = 42;
+    assert.ok((await b.call('leave')).ok);
+    assert.ok((await b.call('join', { code, name: 'Khách' })).ok);
+    assert.equal(rooms.get(code).member(b.pid).coins, 42);
+    assert.ok((await a.call('kick', { pid: b.pid })).ok);
+    assert.equal((await b.call('join', { code, name: 'Khách' })).ok, false);
+  } finally {
+    await stop(a, b);
+  }
+});
+
+test('dữ liệu lạ không tạo phòng ma; spam bị chặn; mã phòng cũ sau khởi động lại bị từ chối', async () => {
+  const { url, rooms, stop } = await setup();
+  const a = client(url, 'spam-a');
+  try {
+    for (const gameId of ['constructor', '__proto__', 'toString', 5, null]) {
+      assert.equal((await a.call('create', { gameId, name: 'x' })).ok, false);
+    }
+    assert.equal(rooms.size, 0);
+    const { code } = await a.call('create', { gameId: 'caro', name: 'x' });
+    assert.equal((await a.call('join', { code, name: 'x', rid: 'khac' })).ok, false);
+    const res = await Promise.all(Array.from({ length: 20 }, () => a.call('chat', { text: 'hi' })));
+    assert.ok(res.some((r) => !r.ok), 'chat dồn dập phải bị chặn bớt');
+  } finally {
+    await stop(a);
   }
 });

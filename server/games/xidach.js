@@ -42,7 +42,8 @@ function compare(player, dealer) {
   const pNon = p.kind === 'diem' && p.total < 16;
   const dNon = d.kind === 'diem' && d.total < 15;
   if (pNon && dNon) return 0;
-  if (pNon) return -1;
+  // Nhà cái xì bàn/xì dách/ngũ linh thì bài non cũng thua đủ hệ số như bài thường.
+  if (pNon) return d.kind === 'diem' ? -1 : -d.mult;
   if (dNon) return p.mult;
   if (p.rank !== d.rank) return p.rank > d.rank ? p.mult : -d.mult;
   if (p.kind === 'xiban' || p.kind === 'xidach') return 0;
@@ -69,6 +70,12 @@ class XiDach {
   turnPlayer() { return this.phase === 'playing' ? this.players[this.turnIdx] : null; }
 
   handle(pid, a) {
+    // Chủ phòng đứng dậy xem vẫn được chia bài cho cả bàn.
+    if (a.type === 'deal' && pid === this.room.hostId) {
+      if (this.phase !== 'betting') throw new Error('Đã chia bài rồi');
+      if (!Object.keys(this.bets).length) throw new Error('Chưa ai đặt cược');
+      return this.deal();
+    }
     if (!this.players.includes(pid)) throw new Error('Bạn đang xem, chờ ván sau nhé');
     if (a.type === 'bet') {
       if (this.phase !== 'betting') throw new Error('Đã chia bài rồi');

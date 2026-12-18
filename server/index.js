@@ -1,9 +1,28 @@
 'use strict';
 const path = require('path');
+const crypto = require('crypto');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
 const { Room, GAMES, cleanName } = require('./rooms');
+const MAX_ROOMS = 400;
+
+// Trình duyệt giữ một mã bí mật (key); người khác chỉ thấy pid = băm của key,
+// nên biết pid cũng không mạo danh được.
+const pidOf = (key) => 'p' + crypto.createHash('sha256').update(String(key)).digest('base64url').slice(0, 20);
+
+// Giới hạn tốc độ đơn giản theo từng kết nối (token bucket).
+function bucket(rate, burst) {
+  let tokens = burst, last = Date.now();
+  return () => {
+    const now = Date.now();
+    tokens = Math.min(burst, tokens + ((now - last) / 1000) * rate);
+    last = now;
+    if (tokens < 1) return false;
+    tokens -= 1;
+    return true;
+  };
+}
 const STICKERS = ['sang', 'bzz', 'tatden', 'lixi', 'ganh', 'chay', 'hoa', 'non', 'tinhtu', 'emgi', 'songgio', 'bacphan', 'thienly'];
 
 function createServer() {
@@ -12,18 +31,25 @@ function createServer() {
   app.get('/healthz', (_req, res) => res.send('ok'));
 
   const server = http.createServer(app);
-  const io = new Server(server, { cors: { origin: false } });
+  const io = new Server(server, { cors: { origin: false }, maxHttpBufferSize: 16e3 });
   const rooms = new Map();
 
   const newCode = () => {
-    let code;
-    do { code = String(Math.floor(1000 + Math.random() * 9000)); } while (rooms.has(code));
-    return code;
+    if (rooms.size >= MAX_ROOMS) throw new Error('Sân chơi đang quá đông, thử lại sau ít phút nhé');
+    for (let i = 0; i < 200; i++) {
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      if (!rooms.has(code)) return code;
+    }
+    throw new Error('Chưa tìm được mã phòng trống, thử lại nhé');
   };
 
+  const lobbyList = () => [...rooms.values()].filter((r) => r.humans().length).map((r) => r.summary());
+  // Gom các lần cập nhật sảnh sát nhau thành một lần gửi.
+  let lobbyTimer = null;
   const broadcastLobby = () => {
-    const list = [...rooms.values()].filter((r) => r.humans().length).map((r) => r.summary());
-    io.to('lobby').emit('rooms', list);
+    if (lobbyTimer) return;
+    lobbyTimer = setTimeout(() => { lobbyTimer = null; io.to('lobby').emit('rooms', lobbyList()); }, 150);
+    if (lobbyTimer.unref) lobbyTimer.unref();
   };
 
   const pushRoom = (room) => {
@@ -34,43 +60,56 @@ function createServer() {
     broadcastLobby();
   };
 
+  // Phòng không còn ai: đóng sau 1 phút (hoặc sau khi hết thời gian giữ ghế cho người rớt mạng).
   const cleanup = (room) => {
-    if (!room.humans().length) {
-      setTimeout(() => {
-        if (rooms.get(room.code) === room && !room.humans().length) {
-          room.dispose(); rooms.delete(room.code); broadcastLobby();
-        }
-      }, 60_000).unref();
-    }
+    if (room.humans().length) return;
+    const ms = room.dropTimers.size ? Room.HOLD_MS + 5_000 : 60_000;
+    setTimeout(() => {
+      if (rooms.get(room.code) !== room || room.humans().length) return;
+      if (room.dropTimers.size && ms < Room.HOLD_MS) return cleanup(room);
+      room.dispose(); rooms.delete(room.code); broadcastLobby();
+    }, ms).unref();
   };
 
   io.on('connection', (socket) => {
-    const pid = String(socket.handshake.auth?.pid || '').slice(0, 40);
-    if (!/^[\w-]{8,40}$/.test(pid)) { socket.disconnect(true); return; }
+    const key = String(socket.handshake.auth?.key || '');
+    if (!/^[\w-]{16,64}$/.test(key)) { socket.emit('reload'); socket.disconnect(true); return; }
+    const pid = pidOf(key);
     socket.data.pid = pid;
     socket.join('lobby');
+    socket.emit('hello', { pid });
     socket.emit('games', Object.values(GAMES).map((G) => G.meta));
-    broadcastLobby();
+    socket.emit('rooms', lobbyList());
 
-    const leaveCurrent = () => {
+    const allow = { cmd: bucket(15, 30), chat: bucket(1.5, 5), create: bucket(0.1, 4) };
+
+    const leaveCurrent = (dropped = false) => {
       const code = socket.data.room;
       if (!code) return;
       socket.leave(`room:${code}`);
       socket.data.room = null;
+      if (!dropped) { socket.join('lobby'); socket.emit('rooms', lobbyList()); }
       const room = rooms.get(code);
       if (!room) return;
       // Người này có thể còn tab khác trong phòng.
       const still = [...(io.sockets.adapter.rooms.get(`room:${code}`) || [])].some((s) => io.sockets.sockets.get(s)?.data.pid === pid);
-      if (!still) room.leave(pid);
+      if (!still) { if (dropped) room.drop(pid); else room.leave(pid); }
       pushRoom(room);
       cleanup(room);
     };
 
+    const enter = (room) => {
+      socket.join(`room:${room.code}`);
+      socket.leave('lobby'); // đang trong phòng thì không cần danh sách bàn
+      socket.data.room = room.code;
+    };
+
     // Mọi lệnh trả lời qua callback {ok, error}.
-    const handler = (fn) => (payload, cb) => {
+    const handler = (fn, kind = 'cmd') => (payload, cb) => {
       const reply = typeof cb === 'function' ? cb : () => {};
+      if (!allow.cmd() || (kind !== 'cmd' && !allow[kind]())) { reply({ ok: false, error: 'Từ từ thôi, chậm lại chút nhé' }); return; }
       try {
-        const out = fn(payload || {});
+        const out = fn(payload && typeof payload === 'object' ? payload : {});
         reply({ ok: true, ...(out || {}) });
       } catch (e) {
         reply({ ok: false, error: e.message || 'Lỗi' });
@@ -84,32 +123,31 @@ function createServer() {
     };
 
     socket.on('create', handler(({ gameId, name, avatar }) => {
-      if (!GAMES[gameId]) throw new Error('Trò chơi không tồn tại');
-      leaveCurrent();
+      if (typeof gameId !== 'string' || !Object.hasOwn(GAMES, gameId)) throw new Error('Trò chơi không tồn tại');
       const code = newCode();
+      leaveCurrent();
       const room = new Room(code, gameId, pushRoom);
       rooms.set(code, room);
       room.join(pid, cleanName(name), String(avatar || '').slice(0, 8));
-      socket.join(`room:${code}`);
-      socket.data.room = code;
+      enter(room);
       pushRoom(room);
-      return { code };
-    }));
+      return { code, rid: room.rid };
+    }, 'create'));
 
-    socket.on('join', handler(({ code, name, avatar, watch }) => {
+    socket.on('join', handler(({ code, name, avatar, watch, rid }) => {
       const room = rooms.get(String(code || '').trim());
-      if (!room) throw new Error('Không tìm thấy phòng này');
+      // rid khác nghĩa là máy chủ đã khởi động lại và mã này giờ là bàn khác.
+      if (!room || (rid && rid !== room.rid)) throw new Error('Bàn cũ đã đóng (máy chủ vừa khởi động lại), mời chọn bàn khác nhé');
       if (socket.data.room !== room.code) leaveCurrent();
       room.join(pid, cleanName(name), String(avatar || '').slice(0, 8), !!watch);
-      socket.join(`room:${room.code}`);
-      socket.data.room = room.code;
+      enter(room);
       pushRoom(room);
-      return { code: room.code };
+      return { code: room.code, rid: room.rid };
     }));
 
     socket.on('leave', handler(() => { leaveCurrent(); }));
 
-    const roomCmd = (fn) => handler((p) => { const room = currentRoom(); const out = fn(room, p); pushRoom(room); return out; });
+    const roomCmd = (fn, kind) => handler((p) => { const room = currentRoom(); const out = fn(room, p); pushRoom(room); return out; }, kind);
     socket.on('start', roomCmd((room) => room.start(pid)));
     socket.on('action', roomCmd((room, p) => room.action(pid, p)));
     socket.on('addBot', roomCmd((room) => room.addBot(pid)));
@@ -117,7 +155,7 @@ function createServer() {
       room.kick(pid, String(p.pid));
       for (const s of io.sockets.adapter.rooms.get(`room:${room.code}`) || []) {
         const sock = io.sockets.sockets.get(s);
-        if (sock && sock.data.pid === String(p.pid)) { sock.leave(`room:${room.code}`); sock.data.room = null; sock.emit('kicked'); }
+        if (sock && sock.data.pid === String(p.pid)) { sock.leave(`room:${room.code}`); sock.data.room = null; sock.join('lobby'); sock.emit('kicked'); }
       }
     }));
     socket.on('seat', roomCmd((room) => room.toggleSeat(pid)));
@@ -126,19 +164,21 @@ function createServer() {
       const text = String(p.text || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 200);
       if (!text) return;
       room.pushChat({ pid, name: room.nameOf(pid), text });
-    }));
+    }, 'chat'));
     socket.on('sticker', roomCmd((room, p) => {
       if (!STICKERS.includes(p.id)) throw new Error('Không có sticker này');
       room.pushChat({ pid, name: room.nameOf(pid), sticker: p.id });
-    }));
+    }, 'chat'));
     socket.on('react', handler(({ emoji }) => {
       const room = currentRoom();
       const allowed = ['🧧', '🌸', '🎆', '🔥', '😂', '👏', '✨', '🐉'];
       if (!allowed.includes(emoji)) throw new Error('Không hỗ trợ');
       io.to(`room:${room.code}`).emit('react', { emoji, name: room.nameOf(pid) });
-    }));
+    }, 'chat'));
 
-    socket.on('disconnect', leaveCurrent);
+    socket.on('disconnect', () => {
+      try { leaveCurrent(true); } catch (e) { console.error('disconnect error', e); }
+    });
   });
 
   return { app, server, io, rooms };
@@ -149,4 +189,4 @@ if (require.main === module) {
   createServer().server.listen(port, () => console.log(`🎆 Đóm Con Phát Sáng chạy ở http://localhost:${port}`));
 }
 
-module.exports = { createServer };
+module.exports = { createServer, pidOf };
