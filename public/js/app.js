@@ -190,6 +190,7 @@
   }
   function backHome() {
     state = null;
+    window.Sound && window.Sound.setMode('normal');
     lobbyGame = null;
     history.replaceState(null, '', location.pathname);
     show('#home');
@@ -198,6 +199,7 @@
   function backToLobby() {
     const gid = state && state.gameId;
     state = null;
+    window.Sound && window.Sound.setMode('normal');
     $('#meBox').innerHTML = '';
     if (gid) openLobby(gid); else backHome();
   }
@@ -249,8 +251,8 @@
     const g = state.game;
     const turn = g.turn;
     const sorted = state.members.slice().sort((a, b) => (b.seat - a.seat));
-    const top = Math.max(...state.members.map((m) => m.coins));
-    const starId = top > 1000 && state.members.filter((m) => m.coins === top).length === 1 ? state.members.find((m) => m.coins === top).id : null;
+    const top = Math.max(...state.members.map(shownCoins));
+    const starId = top > 1000 && state.members.filter((m) => shownCoins(m) === top).length === 1 ? state.members.find((m) => shownCoins(m) === top).id : null;
     $('#memberList').innerHTML = sorted.map((m) => `
       <li class="${m.id === turn ? 'turn' : ''} ${m.connected ? '' : 'off'}">
         <span class="av">${esc(m.avatar || '✨')}</span>
@@ -259,11 +261,11 @@
         ${m.isBot ? '<span class="tag">Máy</span>' : m.autoBot ? '<span class="tag">Máy đánh thay</span>' : ''}
         ${!m.seat ? '<span class="tag">Xem</span>' : ''}
         ${m.id === starId ? '<span class="tag star" title="Giàu xu nhất phòng">⭐ Tinh tú</span>' : ''}
-        <span class="xu">${m.coins.toLocaleString('vi-VN')}</span>
+        <span class="xu">${shownCoins(m).toLocaleString('vi-VN')}</span>
         ${ctx.isHost && m.id !== store.pid && (g.phase === 'waiting' || g.phase === 'ended') ? `<button class="kick" data-kick="${m.id}" title="Mời ra">✕</button>` : ''}
       </li>`).join('');
     const me = memberOf(store.pid);
-    $('#meBox').innerHTML = me ? `${esc(me.avatar)} ${esc(me.name)} · <span class="coins">${me.coins.toLocaleString('vi-VN')} xu</span>` : '';
+    $('#meBox').innerHTML = me ? `${esc(me.avatar)} ${esc(me.name)} · <span class="coins">${shownCoins(me).toLocaleString('vi-VN')} xu</span>` : '';
   }
   $('#memberList').onclick = (e) => {
     const b = e.target.closest('[data-kick]');
@@ -312,6 +314,8 @@
     renderMembers();
     renderChat();
     window.GameUI[state.gameId]($('#gameArea'), state.game, ctx);
+    // Lô tô đang hô số thì đổi sang nhạc hội chợ.
+    window.Sound && window.Sound.setMode(state.gameId === 'loto' && state.game.phase === 'playing' ? 'fair' : 'normal');
   }
 
     // Phát tiếng động theo thay đổi trạng thái trò chơi.
@@ -326,7 +330,7 @@
       case 'cotuong': if (JSON.stringify(a.last) !== JSON.stringify(b.last) && b.last) snd('piece'); break;
       case 'tienlen': if (JSON.stringify(a.table) !== JSON.stringify(b.table) && b.table) snd('card'); break;
       case 'phom': if (JSON.stringify(a.lastDiscard) !== JSON.stringify(b.lastDiscard) || a.deck !== b.deck) snd('card'); break;
-      case 'loto': if (b.lastCall && (!a.lastCall || a.lastCall.t !== b.lastCall.t)) snd('chip'); break;
+      case 'loto': break; // tiếng kèn hô số phát trong games2.js
       case 'vongquay':
         if (b.guessed && a.guessed && b.guessed.length > a.guessed.length && b.round === a.round) setTimeout(() => snd(b.event && /có \d+ chữ|giải đúng/.test(b.event.text) ? 'pop' : 'error'), 100);
         if (b.stage === 'solved' && a.stage !== 'solved') snd('win');
@@ -357,8 +361,12 @@
     if (b.turn === store.pid && a.turn !== store.pid && b.phase === 'playing') setTimeout(() => snd('turn'), 250);
   }
 
+  // Đang lật bài thì giữ số xu cũ, tránh lộ kết quả trước khi nhà cái xét tới.
+  const shownCoins = (m) => (local.coinHold && Date.now() < local.coinHold.until && m.id in local.coinHold.map ? local.coinHold.map[m.id] : m.coins);
+
   socket.on('state', (s) => {
     sounds(state, s);
+    const prevState = state;
     const prevPhase = lastPhase;
     state = s;
     lastPhase = s.game.phase;
@@ -375,8 +383,13 @@
       const inGame = (g.players || []).includes(store.pid) || (g.results && store.pid in g.results) || (g.bets && store.pid in g.bets);
       // Xì dách: chờ nhà cái lật bài xong mới báo thắng thua.
       local.revealAt = s.gameId === 'xidach' || s.gameId === 'baucua' ? Date.now() : null;
-      const wait = s.gameId === 'xidach' ? (0.7 * ((g.dealer && g.dealer.cards.length) || 2) + 1.2) * 1000
+      const wait = s.gameId === 'xidach' ? window.GameUI.xdResultDelay(g, store.pid)
         : s.gameId === 'baucua' ? 4600 : 600;
+      if (s.gameId === 'xidach' || s.gameId === 'baucua') {
+        const hold = s.gameId === 'xidach' ? window.GameUI.xdResultDelay(g, null) : wait;
+        local.coinHold = { until: Date.now() + hold, map: Object.fromEntries(((prevState && prevState.members) || []).map((m) => [m.id, m.coins])) };
+        setTimeout(() => state && render(), hold + 50);
+      }
       const mine = g.results && g.results[store.pid];
       const net = typeof mine === 'number' ? mine : mine && mine.net;
       setTimeout(() => {

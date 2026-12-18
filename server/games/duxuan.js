@@ -6,6 +6,9 @@ const START_CASH = 1500; // lộc khởi đầu (tiền trong ván, không phả
 const PASS_BONUS = 200;
 const MAX_ROUNDS = 10;
 const TURN_MS = Number(process.env.DX_TURN_MS) || 30000;
+// Nhịp chơi chậm cho dễ theo dõi: xúc xắc lăn, quân đi từng ô, dừng lại xem kết quả rồi mới qua lượt.
+const DICE_MS = 1000, STEP_MS = 300, ARRIVE_MS = 500;
+const SHOW_MS = Number(process.env.DX_SHOW_MS) || 2400;
 
 // type: start | land | card | tax | jam | market | pagoda
 const BOARD = [
@@ -87,11 +90,12 @@ class DuXuan {
   alive() { return this.players.filter((p) => !this.out.includes(p)); }
   isBot(p) { const m = this.room.member(p); return m && (m.isBot || m.autoBot); }
   name(p) { return this.room.nameOf(p); }
-  say(text) { this.events.push({ t: Date.now(), text }); if (this.events.length > 8) this.events.shift(); }
+  say(text) { this.events.push({ t: Date.now(), text, seq: this.seq }); if (this.events.length > 8) this.events.shift(); }
   worth(p) { return this.cash[p] + BOARD.reduce((t, c, i) => t + (this.owner[i] === p ? c.price : 0), 0); }
   ownsGroup(p, g) { return BOARD.every((c, i) => c.group !== g || this.owner[i] === p); }
 
   beginTurn() {
+    this.stageAt = Date.now();
     this.deadline = Date.now() + TURN_MS;
     this.tickNow = true;
   }
@@ -153,8 +157,17 @@ class DuXuan {
     this.move = { seq: this.seq, pid: p, from, steps };
     this.pos[p] = to;
     this.card = null;
-    this.say(`${this.name(p)} đổ ${a} + ${b}, tới ${BOARD[to].name}`);
-    if (from + steps >= BOARD.length) {
+    this.say(`${this.name(p)} đổ ${a} + ${b} = ${steps}, đi tới ${BOARD[to].name}`);
+    // Chờ xúc xắc lăn và quân đi hết từng ô rồi mới tính ô đến.
+    this.stage = 'moving';
+    this.wait(DICE_MS + steps * STEP_MS + ARRIVE_MS);
+  }
+
+  wait(ms) { this.waitUntil = Date.now() + ms; this.tickNow = true; }
+
+  arrive(p) {
+    const m = this.move;
+    if (m && m.from + m.steps >= BOARD.length) {
       this.cash[p] += PASS_BONUS;
       this.say(`${this.name(p)} qua Giao Thừa, nhận ${PASS_BONUS} lộc 🎆`);
     }
@@ -216,16 +229,18 @@ class DuXuan {
       }
     } else if (c.go !== undefined) {
       if (c.go === 0) { this.cash[p] += PASS_BONUS; }
-      this.move = { seq: this.seq, pid: p, from: this.pos[p], steps: (c.go - this.pos[p] + BOARD.length) % BOARD.length, jump: true };
+      this.move = { seq: ++this.seq, pid: p, from: this.pos[p], steps: (c.go - this.pos[p] + BOARD.length) % BOARD.length, jump: true };
+      this.card.seq = this.seq;
       this.pos[p] = c.go;
       if (c.go === JAM) this.skip[p] = true;
     }
     this.endMove(p);
   }
 
-  endMove(p) {
-    this.stage = 'done';
-    this.nextTurn();
+  // Dừng lại cho cả bàn xem chuyện gì vừa xảy ra rồi mới qua lượt.
+  endMove() {
+    this.stage = 'show';
+    this.wait(SHOW_MS + (this.card && this.card.seq === this.seq ? 1200 : 0) + (this.move && this.move.jump && this.move.seq === this.seq ? 1000 : 0));
   }
 
   finish() {
@@ -269,9 +284,11 @@ class DuXuan {
     this.tickNow = true;
   }
 
-  botPace() { return this.stage === 'buy' ? 1.4 : 1.8; }
+  botPace() { return this.stage === 'buy' ? 1.8 : this.stage === 'roll' ? 1.4 : 1; }
 
   botAction(pid) {
+    // Máy cũng "ngẫm" một chút cho người xem kịp theo dõi.
+    if (Date.now() - (this.stageAt || 0) < (this.stage === 'buy' ? 1500 : 1200)) return null;
     if (this.stage === 'roll') return { type: 'roll' };
     if (this.stage === 'buy') {
       const cell = BOARD[this.pos[pid]];
@@ -284,14 +301,20 @@ class DuXuan {
   // Người chơi ngồi im quá lâu thì tự đổ / bỏ qua mua.
   tickDelay() {
     if (this.phase !== 'playing') return 0;
+    if (this.stage === 'moving' || this.stage === 'show') return Math.max(50, this.waitUntil - Date.now());
     if (this.isBot(this.turnPlayer())) return 0;
     return Math.max(200, this.deadline - Date.now());
   }
 
   tick() {
-    if (this.phase !== 'playing' || Date.now() < this.deadline - 50) return;
+    if (this.phase !== 'playing') return;
     const p = this.turnPlayer();
-    if (this.isBot(p)) return;
+    if (this.stage === 'moving' || this.stage === 'show') {
+      if (Date.now() < this.waitUntil - 30) return;
+      if (this.stage === 'moving') this.arrive(p); else this.nextTurn();
+      return;
+    }
+    if (Date.now() < this.deadline - 50 || this.isBot(p)) return;
     if (this.stage === 'roll') { this.say(`${this.name(p)} ngủ quên, Đóm đổ giùm`); this.roll(p); }
     else if (this.stage === 'buy') { this.say(`${this.name(p)} suy nghĩ lâu quá, bỏ qua lượt mua`); this.endMove(p); }
   }
@@ -302,7 +325,7 @@ class DuXuan {
       board: BOARD.map((c, i) => ({ ...c, rent: c.price ? rentOf(c) : undefined, owner: this.owner ? this.owner[i] : null })),
       cash: this.cash || {}, pos: this.pos || {}, skip: this.skip || {}, out: this.out || [],
       worth: this.players ? Object.fromEntries(this.players.map((p) => [p, this.out.includes(p) ? 0 : this.worth(p)])) : {},
-      turn: this.turnPlayer(), stage: this.stage, dice: this.dice, move: this.move, card: this.card,
+      turn: this.turnPlayer(), stage: this.stage, seq: this.seq, timing: { dice: DICE_MS, step: STEP_MS }, dice: this.dice, move: this.move, card: this.card,
       round: this.round, maxRounds: MAX_ROUNDS, jar: this.jar || 0, events: this.events || [],
       left: this.deadline ? Math.max(0, this.deadline - Date.now()) : 0, turnMs: TURN_MS, startCash: START_CASH, passBonus: PASS_BONUS,
       result: this.result, results: this.results, winner: this.winner,

@@ -16,6 +16,10 @@ const sum = (room) => room.members.reduce((t, m) => t + m.coins, 0);
 // Xúc xắc định sẵn: mỗi lần gọi rnd trả giá trị kế tiếp.
 const seq = (vals) => { let i = 0; return () => vals[i++ % vals.length]; };
 const die = (n) => (n - 1) / 6 + 0.01;
+// Bỏ qua các nhịp chờ (quân đi, xem kết quả) cho test chạy nhanh.
+function settle(game) {
+  while (game.phase === 'playing' && (game.stage === 'moving' || game.stage === 'show')) { game.waitUntil = 0; game.tick(); }
+}
 
 test('bàn cờ 20 ô, giá đất tăng dần, mỗi nhóm 2 ô', () => {
   assert.equal(BOARD.length, 20);
@@ -32,7 +36,10 @@ test('Đóm máy chơi hết ván, xu bảo toàn, có người thắng', () => 
     game.start();
     let steps = 0;
     while (game.phase === 'playing' && steps++ < 2000) {
+      settle(game);
+      if (game.phase !== 'playing') break;
       const p = game.turnPlayer();
+      game.stageAt = 0;
       game.handle(p, game.botAction(p));
       for (const q of game.players) assert.ok(game.cash[q] >= 0);
     }
@@ -50,12 +57,18 @@ test('mua đất rồi người khác ghé phải trả tiền, gom đủ cặp 
   game.start();
   game.rnd = seq([die(1), die(2)]);
   game.handle('p0', { type: 'roll' });
+  assert.equal(game.stage, 'moving');
+  assert.equal(game.cash.p0, 1500); // chưa tới ô thì chưa tính gì
+  settle(game);
   assert.equal(game.pos.p0, 3);
   assert.equal(game.stage, 'buy');
   game.handle('p0', { type: 'buy' });
   assert.equal(game.cash.p0, 1500 - 80);
+  assert.equal(game.stage, 'show'); // dừng cho cả bàn xem rồi mới qua lượt
+  settle(game);
   assert.equal(game.turnPlayer(), 'p1');
   game.handle('p1', { type: 'roll' });
+  settle(game);
   assert.equal(game.cash.p1, 1500 - rentOf(BOARD[3]));
   assert.equal(game.cash.p0, 1500 - 80 + rentOf(BOARD[3]));
   game.owner[1] = 'p0';
@@ -89,5 +102,6 @@ test('ngồi im quá giờ thì tự đổ xúc xắc', () => {
   game.deadline = Date.now() - 1;
   game.tick();
   assert.ok(game.dice);
+  settle(game);
   assert.ok(game.stage === 'buy' || game.turnPlayer() === 'p1');
 });

@@ -178,7 +178,7 @@ class Room {
 
   // Máy (bot hoặc người rời phòng) tự đi nếu tới lượt.
   scheduleBots() {
-    if (this.botTimer || !this.game.botAction || !this.playing()) return;
+    if (this.botTimer || this.botBusy || !this.game.botAction || !this.playing()) return;
     const tp = this.game.turnPlayer && this.game.turnPlayer();
     const m = tp && this.member(tp);
     if (!m || !(m.isBot || m.autoBot)) return;
@@ -186,6 +186,14 @@ class Room {
       this.botTimer = null;
       try {
         const a = this.game.botAction(tp);
+        if (a && typeof a.then === 'function') {
+          // Máy nghĩ lâu (cờ tướng mức khó) chạy ở luồng riêng; xong mới đi.
+          this.botBusy = true;
+          a.then((act) => { if (act && this.game.turnPlayer() === tp) this.game.handle(tp, act); })
+            .catch((e) => console.error('bot error', e))
+            .finally(() => { this.botBusy = false; this.onChange(this); this.afterMove(); });
+          return;
+        }
         if (a) this.game.handle(tp, a);
       } catch (e) {
         console.error('bot error', e);
