@@ -13,6 +13,7 @@ Trang web chơi game ngày Tết nhiều người, giao diện đêm đom đóm 
 | 🎱 Lô Tô | 1–12 | Vé 50 xu, nhà cái hô số kèm câu vè, ai kinh trước ăn cả hũ. Có Đóm máy. |
 | 🎡 Vòng Quay Ô Chữ | 1–4 | Quay vòng, đoán chữ mở ô chữ (168 câu đố: Tết, ẩm thực, địa danh, truyện, phim nhạc, văn phòng, J97…). |
 | 🏷️ Đoán Giá Tết | 1–8 | Đoán giá 5 món đồ Tết và đời sống, gần nhất mà không vượt giá thì ăn điểm. |
+| ❓ Trắc Nghiệm Đóm | 1–10 | Cả bàn cùng trả lời 10 câu 4 đáp án (200 câu, 11 chủ đề), đúng và nhanh thì nhiều điểm, có bảng xếp hạng. |
 
 Mỗi người vào phòng được lì xì **1.000 xu** để chơi; hết xu thì bấm "Xin lì xì". Xu chỉ để vui, không quy đổi thành tiền.
 
@@ -44,7 +45,7 @@ server/
   index.js        Express + Socket.IO: tạo phòng, vào phòng, chat, thả cảm xúc
   rooms.js        Quản lý phòng, ghế ngồi, xu, chủ phòng, Đóm máy
   games/          Luật từng trò (máy chủ giữ toàn bộ luật, client không gian lận được)
-    caro.js  xiangqi.js  baucua.js  xidach.js  tienlen.js  phom.js  loto.js  vongquay.js  doangia.js  quizdata.js  cards.js
+    caro.js  xiangqi.js  baucua.js  xidach.js  tienlen.js  phom.js  loto.js  vongquay.js  doangia.js  tracnghiem.js  quizdata.js  quizbank.js  cards.js
 public/
   index.html  css/style.css
   js/effects.js   Đom đóm bay, hoa rơi, pháo hoa

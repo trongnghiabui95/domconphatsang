@@ -44,6 +44,7 @@
     loto: 'Nhà cái hô số kèm câu vè, kinh!',
     vongquay: 'Quay vòng, đoán chữ, giải ô chữ',
     doangia: 'Gần nhất mà không vượt giá thì thắng',
+    tracnghiem: 'Cả bàn cùng trả lời, đúng và nhanh',
   };
 
   const socket = io({ auth: { pid: store.pid } });
@@ -97,8 +98,9 @@
     loto: '<div class="mini-loto"><span>68</span><span class="b">27</span><span>9</span></div>',
     vongquay: '<div class="mini-vq"><div class="w"></div><div class="t"><span>T</span><span></span><span>T</span></div></div>',
     doangia: '<div class="mini-dg"><span>🏷️</span><b>???đ</b></div>',
+    tracnghiem: '<div class="mini-tn"><span class="r">▲</span><span class="b">◆</span><span class="y">●</span><span class="g">■</span></div>',
   };
-  const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người' };
+  const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người', tracnghiem: '1–10 người' };
   let allRooms = [];
   let lobbyGame = null;
   const show = (id) => ['#home', '#lobby', '#room'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
@@ -326,6 +328,10 @@
       case 'vongquay':
         if (b.guessed && a.guessed && b.guessed.length > a.guessed.length && b.round === a.round) setTimeout(() => snd(b.event && /có \d+ chữ|giải đúng/.test(b.event.text) ? 'pop' : 'error'), 100);
         if (b.stage === 'solved' && a.stage !== 'solved') snd('win');
+        break;
+      case 'tracnghiem':
+        if (b.stage === 'reveal' && a.stage !== 'reveal' && b.roundResult) snd(b.roundResult.gains[store.pid] ? 'pop' : (b.players || []).includes(store.pid) ? 'error' : 'pop');
+        if (b.round !== a.round && b.phase === 'playing') snd('turn');
         break;
       case 'doangia':
         if (b.stage === 'reveal' && a.stage !== 'reveal') snd('shake');

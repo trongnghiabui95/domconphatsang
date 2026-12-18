@@ -94,3 +94,53 @@ test('đoán giá: Đóm máy chơi hết ván, xu bảo toàn, không lộ giá
     assert.equal(sum(room), room.members.length * 1000);
   }
 });
+
+const tn = require('../server/games/tracnghiem');
+const { QUESTIONS } = require('../server/games/quizbank');
+
+test('trắc nghiệm: ngân hàng câu hỏi đủ nhiều, mỗi câu 4 đáp án khác nhau', () => {
+  assert.ok(QUESTIONS.length >= 150, `có ${QUESTIONS.length} câu`);
+  assert.equal(new Set(QUESTIONS.map((q) => q[1])).size, QUESTIONS.length, 'không trùng câu hỏi');
+  for (const [, text, opts] of QUESTIONS) {
+    assert.equal(opts.length, 4, text);
+    assert.equal(new Set(opts).size, 4, text);
+  }
+});
+
+test('trắc nghiệm: đúng và nhanh nhiều điểm hơn, không lộ đáp án khi đang trả lời', () => {
+  const room = fakeRoom(3);
+  room.members.forEach((m) => { m.isBot = false; });
+  const game = new tn.TracNghiem(room);
+  game.start();
+  const v = game.view('p0');
+  assert.equal(v.roundResult, null);
+  assert.ok(!('correct' in v.q));
+  const c = game.q.correct;
+  game.handle('p0', { type: 'answer', choice: c });
+  game.answers.p0.ms = 1000;
+  game.handle('p1', { type: 'answer', choice: c });
+  game.answers.p1.ms = 9000;
+  game.handle('p2', { type: 'answer', choice: (c + 1) % 4 });
+  assert.throws(() => game.handle('p2', { type: 'answer', choice: c }));
+  assert.ok(game.tickNow);
+  game.tick();
+  const r = game.roundResult;
+  assert.ok(r.gains.p0 > r.gains.p1 && r.gains.p1 > 0);
+  assert.equal(r.gains.p2, 0);
+  assert.equal(r.fastest, 'p0');
+});
+
+test('trắc nghiệm: Đóm máy chơi hết 10 câu, xu bảo toàn', () => {
+  for (let g = 0; g < 20; g++) {
+    const room = fakeRoom(1 + (g % 6));
+    const game = new tn.TracNghiem(room);
+    game.start();
+    let steps = 0;
+    while (game.phase === 'playing' && steps++ < 200) {
+      game.botPlan.forEach((b) => { b.at = 0; });
+      game.tick();
+    }
+    assert.equal(game.phase, 'ended');
+    assert.equal(sum(room), room.members.length * 1000);
+  }
+});

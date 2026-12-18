@@ -134,7 +134,18 @@
     const key = `${g.round}-${g.stage}`;
     if (L.dgKey !== key) { L.dgKey = key; L.dgEnd = Date.now() + g.left; L.dgCount = Date.now(); }
     clearTimeout(L.dgTimer);
-    if (g.stage === 'guess' && g.phase === 'playing') L.dgTimer = setTimeout(() => ctx.rerender(), 1000);
+    clearInterval(L.dgTick);
+    // Đếm ngược tại chỗ, không vẽ lại ô nhập giá.
+    if (g.stage === 'guess' && g.phase === 'playing') {
+      L.dgTick = setInterval(() => {
+        const bar = area.querySelector('.dg-bar i');
+        if (!bar) return clearInterval(L.dgTick);
+        const ms = Math.max(0, L.dgEnd - Date.now());
+        bar.style.width = `${Math.min(100, (ms / g.guessMs) * 100)}%`;
+        const sEl = document.querySelector('#controls .status b');
+        if (sEl) sEl.textContent = `${Math.ceil(ms / 1000)}s`;
+      }, 500);
+    }
     const secs = Math.max(0, Math.ceil((L.dgEnd - Date.now()) / 1000));
     const playing = g.players.includes(ctx.me);
     const r = g.roundResult;
@@ -196,5 +207,82 @@
     };
   }
 
-  Object.assign(window.GameUI, { vongquay, doangia });
+  /* ---------------- Trắc Nghiệm Đóm ---------------- */
+  const TN_OPT = [{ k: 'A', s: '▲', c: 'r' }, { k: 'B', s: '◆', c: 'b' }, { k: 'C', s: '●', c: 'y' }, { k: 'D', s: '■', c: 'g' }];
+  function tracnghiem(area, g, ctx) {
+    if (g.phase === 'waiting') {
+      ctx.status(`Mỗi người góp ${g.entry} xu, ${g.rounds} câu hỏi. Chủ phòng bấm <b>Bắt đầu</b>.`);
+      area.innerHTML = `<div class="dg-intro"><div class="tn-logo">❓<span>A</span><span>B</span><span>C</span><span>D</span></div>
+        <p class="muted">Cả bàn cùng trả lời câu hỏi 4 đáp án trong ${g.answerMs / 1000} giây. Đúng được 500 điểm, trả lời càng nhanh thưởng thêm tới 500 điểm,
+        đúng liên tiếp từ 3 câu được thêm 100. Chủ đề: Tết, ẩm thực, địa lý, lịch sử, văn học, âm nhạc, phim, khoa học, thế giới, văn phòng và toán nhanh.
+        Hết ${g.rounds} câu, ai nhiều điểm nhất ăn cả hũ.</p></div>`;
+      return;
+    }
+    const L = ctx.local;
+    const key = `${g.round}-${g.stage}`;
+    if (L.tnKey !== key) { L.tnKey = key; L.tnEnd = Date.now() + g.left; }
+    clearInterval(L.tnTimer);
+    // Chỉ cập nhật đồng hồ, không vẽ lại nút để khỏi lỡ cú bấm.
+    if (g.stage === 'answer' && g.phase === 'playing') {
+      L.tnTimer = setInterval(() => {
+        const el = area.querySelector('.tn-timer');
+        if (!el) return clearInterval(L.tnTimer);
+        const ms = Math.max(0, L.tnEnd - Date.now());
+        el.style.setProperty('--p', (ms / g.answerMs) * 100);
+        el.firstElementChild.textContent = Math.ceil(ms / 1000);
+        el.classList.toggle('hurry', ms < 5000);
+      }, 200);
+    }
+    const leftMs = Math.max(0, L.tnEnd - Date.now());
+    const r = g.roundResult;
+    const playing = g.players.includes(ctx.me);
+    const mine = g.myAnswer;
+    if (g.phase === 'ended') {
+      const w = g.result.winners.map((p) => esc(ctx.name(p))).join(', ');
+      ctx.status(w ? `<b>${w}</b> về nhất, ăn hũ ${g.result.pot} xu! Chủ phòng bấm <b>Ván mới</b>.` : 'Không ai ghi điểm, trả lại tiền vào cửa.');
+    } else if (g.stage === 'answer') ctx.status(`Câu ${g.round + 1}/${g.rounds} · ${g.answered.length}/${g.players.length} người đã chọn`);
+    else if (r) {
+      const myGain = r.gains[ctx.me];
+      ctx.status(playing ? (myGain ? `<b>Chính xác!</b> +${myGain} điểm 🎉` : mine === null ? 'Hết giờ mà chưa chọn 😅' : '<b>Sai rồi</b>, câu sau gỡ nha!')
+        : `Đáp án đúng: <b>${TN_OPT[r.correct].k}</b>`);
+    }
+    const total = Math.max(1, g.players.length);
+    const opts = g.q.options.map((o, i) => {
+      const meta = TN_OPT[i];
+      let cls = `tn-opt ${meta.c}`;
+      if (r) cls += i === r.correct ? ' right' : ' dim';
+      else if (mine !== null) cls += i === mine ? ' picked' : ' dim';
+      const cnt = r ? r.counts[i] : 0;
+      return `<button class="${cls}" data-c="${i}" ${!r && mine === null && playing && g.phase === 'playing' ? '' : 'disabled'}>
+          <span class="tn-k">${meta.s}</span><span class="tn-t">${esc(o)}</span>
+          ${r ? `<span class="tn-cnt">${cnt}</span><i class="tn-bar" style="width:${(cnt / total) * 100}%"></i>` : ''}
+          ${mine === i ? '<em class="tn-me">bạn</em>' : ''}</button>`;
+    }).join('');
+    const ranking = [...g.players].sort((a, b) => g.score[b] - g.score[a]);
+    const board = ranking.map((p, i) => `<div class="tn-rank ${p === ctx.me ? 'me' : ''} ${g.result && g.result.winners.includes(p) ? 'win' : ''}">
+        <span class="tn-pos">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</span>
+        <span class="nm">${esc(ctx.name(p))}</span>
+        ${g.streak[p] >= 2 ? `<span class="tn-streak">🔥${g.streak[p]}</span>` : ''}
+        ${r && r.gains[p] ? `<span class="tn-gain">+${r.gains[p]}</span>` : r ? '<span class="tn-gain zero">+0</span>' : g.stage === 'answer' && g.answered.includes(p) ? '<span class="tn-done">✓</span>' : ''}
+        <b>${g.score[p].toLocaleString('vi-VN')}</b></div>`).join('');
+    const ring = g.stage === 'answer' && g.phase === 'playing'
+      ? `<div class="tn-timer ${leftMs < 5000 ? 'hurry' : ''}" style="--p:${(leftMs / g.answerMs) * 100}"><span>${Math.ceil(leftMs / 1000)}</span></div>` : '';
+    area.innerHTML = `<div class="tn-wrap">
+        <div class="tn-main">
+          <div class="tn-head"><span class="tn-cat">${esc(g.q.cat)}</span><span class="muted">Câu ${g.round + 1}/${g.rounds} · Hũ <b>${g.pot} xu</b></span>${ring}</div>
+          <div class="tn-q">${esc(g.q.text)}</div>
+          <div class="tn-opts">${opts}</div>
+          ${r && r.fastest ? `<div class="tn-fast">⚡ Nhanh nhất: <b>${esc(ctx.name(r.fastest))}</b> (${(r.answers[r.fastest].ms / 1000).toFixed(1)} giây)</div>` : ''}
+          ${!r && mine !== null ? '<div class="tn-fast">Đã chốt! Chờ mọi người trả lời…</div>' : ''}
+        </div>
+        <div class="tn-board"><h4>Bảng xếp hạng</h4>${board}</div>
+      </div>`;
+    area.onclick = (e) => {
+      const b = e.target.closest('[data-c]');
+      if (!b || b.disabled) return;
+      ctx.act({ type: 'answer', choice: +b.dataset.c }, () => { window.Sound && window.Sound.play('click'); });
+    };
+  }
+
+  Object.assign(window.GameUI, { vongquay, doangia, tracnghiem });
 })();

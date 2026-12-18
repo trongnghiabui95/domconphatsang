@@ -8,8 +8,9 @@ const { Phom } = require('./games/phom');
 const { Loto } = require('./games/loto');
 const { VongQuay } = require('./games/vongquay');
 const { DoanGia } = require('./games/doangia');
+const { TracNghiem } = require('./games/tracnghiem');
 
-const GAMES = { caro: Caro, cotuong: Xiangqi, baucua: BauCua, xidach: XiDach, tienlen: TienLen, phom: Phom, loto: Loto, vongquay: VongQuay, doangia: DoanGia };
+const GAMES = { caro: Caro, cotuong: Xiangqi, baucua: BauCua, xidach: XiDach, tienlen: TienLen, phom: Phom, loto: Loto, vongquay: VongQuay, doangia: DoanGia, tracnghiem: TracNghiem };
 const START_COINS = 1000;
 const BOT_NAMES = ['Đóm Vàng', 'Đóm Xanh', 'Đóm Nhỏ', 'Đóm Lì Xì', 'Đóm Mai', 'Đóm Đào', 'Đóm Bánh Chưng'];
 const MAX_CHAT = 60;
