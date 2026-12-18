@@ -40,6 +40,8 @@
     baucua: 'Chủ phòng làm cái, cả nhà đặt',
     xidach: 'Đấu nhà cái, ngũ linh x2',
     tienlen: 'Chặt heo, đôi thông, tứ quý',
+    phom: 'Ăn, bốc, ù, móm, tá lả cả đêm',
+    loto: 'Nhà cái hô số kèm câu vè, kinh!',
   };
 
   const socket = io({ auth: { pid: store.pid } });
@@ -89,8 +91,10 @@
     baucua: '<div class="mini-dice"><span>🦀</span><span>🐟</span><span>🦐</span></div>',
     xidach: fan(['14h', '13s']),
     tienlen: fan(['15s', '15c', '15d', '15h']),
+    phom: fan(['7s', '8s', '9s']),
+    loto: '<div class="mini-loto"><span>68</span><span class="b">27</span><span>9</span></div>',
   };
-  const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người' };
+  const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người' };
   let allRooms = [];
   let lobbyGame = null;
   const show = (id) => ['#home', '#lobby', '#room'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
@@ -313,6 +317,8 @@
       case 'caro': if (JSON.stringify(a.last) !== JSON.stringify(b.last) && b.last) snd('stone'); break;
       case 'cotuong': if (JSON.stringify(a.last) !== JSON.stringify(b.last) && b.last) snd('piece'); break;
       case 'tienlen': if (JSON.stringify(a.table) !== JSON.stringify(b.table) && b.table) snd('card'); break;
+      case 'phom': if (JSON.stringify(a.lastDiscard) !== JSON.stringify(b.lastDiscard) || a.deck !== b.deck) snd('card'); break;
+      case 'loto': if (b.lastCall && (!a.lastCall || a.lastCall.t !== b.lastCall.t)) snd('chip'); break;
       case 'xidach': {
         const cnt = (g) => Object.values(g.hands || {}).reduce((t, h) => t + h.count, 0) + ((g.dealer && g.dealer.cards) || []).length;
         if (a.phase === b.phase && cnt(b) > cnt(a)) snd('card');

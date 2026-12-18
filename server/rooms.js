@@ -4,8 +4,10 @@ const { Xiangqi } = require('./games/xiangqi');
 const { BauCua } = require('./games/baucua');
 const { XiDach } = require('./games/xidach');
 const { TienLen } = require('./games/tienlen');
+const { Phom } = require('./games/phom');
+const { Loto } = require('./games/loto');
 
-const GAMES = { caro: Caro, cotuong: Xiangqi, baucua: BauCua, xidach: XiDach, tienlen: TienLen };
+const GAMES = { caro: Caro, cotuong: Xiangqi, baucua: BauCua, xidach: XiDach, tienlen: TienLen, phom: Phom, loto: Loto };
 const START_COINS = 1000;
 const BOT_NAMES = ['Đóm Vàng', 'Đóm Xanh', 'Đóm Nhỏ', 'Đóm Lì Xì', 'Đóm Mai', 'Đóm Đào', 'Đóm Bánh Chưng'];
 const MAX_CHAT = 60;
@@ -127,6 +129,21 @@ class Room {
     if (n < this.meta.minPlayers) throw new Error(`Cần ít nhất ${this.meta.minPlayers} người ngồi bàn`);
     this.game.start();
     this.scheduleBots();
+    this.scheduleTick();
+  }
+
+  // Trò có nhịp riêng (lô tô hô số) thì máy chủ tự gọi tick().
+  scheduleTick() {
+    if (this.tickTimer || !this.game.tickDelay) return;
+    const ms = this.game.tickDelay();
+    if (!ms) return;
+    this.tickTimer = setTimeout(() => {
+      this.tickTimer = null;
+      try { this.game.tick(); } catch (e) { console.error('tick error', e); }
+      this.onChange(this);
+      this.scheduleTick();
+    }, ms);
+    if (this.tickTimer.unref) this.tickTimer.unref();
   }
 
   action(pid, a) {
@@ -165,7 +182,11 @@ class Room {
     }, Room.BOT_DELAY);
   }
 
-  dispose() { if (this.botTimer) clearTimeout(this.botTimer); this.botTimer = null; }
+  dispose() {
+    if (this.botTimer) clearTimeout(this.botTimer);
+    if (this.tickTimer) clearTimeout(this.tickTimer);
+    this.botTimer = null; this.tickTimer = null;
+  }
 
   summary() {
     return {
