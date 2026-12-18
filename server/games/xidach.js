@@ -150,7 +150,7 @@ class XiDach {
       this.results[p] = { net, label: classify(this.hands[p]).label };
       this.room.addCoins(p, net);
     }
-    this.room.log(`Nhà cái lật bài: ${classify(this.dealer).label}`);
+    this.room.log('Nhà cái lật bài, đi xét từng nhà… 👀');
   }
 
   botAction(pid) {

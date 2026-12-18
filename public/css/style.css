@@ -1002,3 +1002,7 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
   .dx-log { font-size: 10.5px; }
   .dx-log li:nth-child(n+3) { display: none; }
 }
+
+/* Xì dách: nhà nào đang được nhà cái xét bài thì nổi bật */
+.seat.xd-checking { transform: translateY(-4px) scale(1.04); transition: transform .25s; box-shadow: 0 0 22px var(--firefly), 0 0 0 2px var(--gold); }
+.seat.xd-checking .nm::after { content: ' 👀'; }

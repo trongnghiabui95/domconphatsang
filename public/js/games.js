@@ -191,35 +191,65 @@
   }
 
   /* ---------------- Xì dách ---------------- */
+  // Nhịp lật bài xì dách: nhà cái lật mỗi lá XD_STEP giây, sau đó xét từng nhà XD_CHECK giây.
+  const XD_STEP = 1.3, XD_CHECK = 2;
+  function xdTimeline(g) {
+    const n = (g.dealer && g.dealer.cards.length) || 2;
+    const afterDealer = XD_STEP * (n - 1) + 1.4;
+    const check = (i) => afterDealer + i * XD_CHECK;
+    const np = (g.players || []).length;
+    const end = check(np);
+    const marks = [];
+    for (let i = 1; i < n; i++) marks.push(XD_STEP * i);
+    marks.push(afterDealer);
+    for (let i = 0; i <= np; i++) marks.push(check(i));
+    return { afterDealer, check, end, marks };
+  }
+  // Bao lâu sau khi hết ván mới báo thắng thua cho người này (ms).
+  function xdResultDelay(g, pid) {
+    const T = xdTimeline(g);
+    const i = (g.players || []).indexOf(pid);
+    return ((i >= 0 ? T.check(i) + 1.3 : T.end)) * 1000;
+  }
   function xidach(area, g, ctx) {
     if (g.phase === 'waiting') {
       ctx.status('Đấu với nhà cái (máy). Chủ phòng bấm <b>Bắt đầu</b> để mọi người đặt cược.');
       area.innerHTML = '<p class="muted" style="text-align:center;padding:50px 10px">Xì bàn &gt; Xì dách &gt; Ngũ linh &gt; điểm. Đủ 16 điểm mới được dằn, quá 21 là quắc.</p>';
       return;
     }
-    // Lật bài từ từ: nhà cái lật từng lá, rồi mới hiện điểm và tiền thắng thua.
+    // Nhà cái lật từng lá thật chậm, rồi đi xét bài từng nhà một.
     const since = g.phase === 'ended' && ctx.local.revealAt ? (Date.now() - ctx.local.revealAt) / 1000 : 99;
-    const STEP = 0.7;
-    const nDealer = g.dealer.cards.length;
-    const afterDealer = STEP * nDealer + 0.4;
+    const T = xdTimeline(g);
     const anim = (delay) => (since < delay + 1 ? ` reveal" style="animation-delay:${(delay - since).toFixed(2)}s` : '');
     const inGame = (g.players || []).includes(ctx.me);
+    const checking = g.phase === 'ended' && since >= T.afterDealer && since < T.end
+      ? (g.players || []).findIndex((p, i) => since >= T.check(i) && since < T.check(i) + XD_CHECK) : -1;
     if (g.phase === 'betting') ctx.status(`Đặt cược rồi chờ ${ctx.isHost ? 'bạn bấm <b>Chia bài</b>' : 'chủ phòng chia bài'}.`);
     else if (g.phase === 'playing') ctx.status(g.turn === ctx.me ? '<b>Tới lượt bạn:</b> rút thêm hay dằn?' : `Lượt của <b>${esc(ctx.name(g.turn))}</b>`);
-    else ctx.status(since < afterDealer ? '<b>Nhà cái đang lật bài…</b> 🥁' : 'Nhà cái đã lật bài. Chủ phòng bấm <b>Ván mới</b> để chơi tiếp.');
-    if (since < afterDealer + 3) setTimeout(() => ctx.local.revealAt && ctx.rerender(), Math.max(200, (afterDealer - since) * 1000 + 50));
-    const dealer = `<div class="seat dealer-seat" style="margin:0 auto 6px;max-width:360px"><div class="nm">🏮 Nhà cái</div>
-      <div class="hand overlap">${g.dealer.cards.map((c, i) => cardHTML(c, 'sm' + (i > 0 ? anim(STEP * i) : ''))).join('')}</div>
-      ${g.dealer.info ? `<div class="sub2 big-info${anim(afterDealer - 0.3)}">${esc(g.dealer.info)}</div>` : ''}</div>`;
+    else if (since < T.afterDealer) ctx.status('<b>Nhà cái đang lật bài…</b> 🥁');
+    else if (checking >= 0) ctx.status(`<b>Nhà cái xét bài ${g.players[checking] === ctx.me ? 'bạn' : esc(ctx.name(g.players[checking]))}…</b> 👀`);
+    else ctx.status('Nhà cái đã xét xong. Chủ phòng bấm <b>Ván mới</b> để chơi tiếp.');
+    // Vẽ lại đúng lúc chuyển bước (lật lá, xét từng nhà).
+    clearTimeout(ctx.local.xdTimer);
+    if (g.phase === 'ended' && since < T.end + 1) {
+      const next = T.marks.find((m) => m > since + 0.01);
+      if (next !== undefined) ctx.local.xdTimer = setTimeout(() => ctx.local.revealAt && ctx.rerender(), (next - since) * 1000 + 30);
+    }
+    const dealer = `<div class="seat dealer-seat ${g.phase === 'ended' && since < T.afterDealer ? 'turn' : ''}" style="margin:0 auto 6px;max-width:360px"><div class="nm">🏮 Nhà cái</div>
+      <div class="hand overlap">${g.dealer.cards.map((c, i) => cardHTML(c, 'sm' + (i > 0 ? anim(XD_STEP * i) : ''))).join('')}</div>
+      ${g.dealer.info ? `<div class="sub2 big-info${anim(T.afterDealer - 0.5)}">${esc(g.dealer.info)}</div>` : ''}</div>`;
     const seats = (g.players || []).map((p, idx) => {
       const h = g.hands[p];
       const r = g.results && g.results[p];
-      return `<div class="seat ${g.turn === p ? 'turn' : ''}">
+      const at = T.check(idx);
+      return `<div class="seat ${g.turn === p || checking === idx ? 'turn' : ''} ${checking === idx ? 'xd-checking' : ''}">
         <div class="nm">${esc(ctx.name(p))}${p === ctx.me ? ' (bạn)' : ''}</div>
         <div class="sub2">Cược: ${g.bets[p] ? g.bets[p] + ' xu' : 'chưa đặt'}</div>
-        ${h ? `<div class="hand overlap">${h.cards.map((c) => cardHTML(c, 'sm' + (p !== ctx.me ? anim(afterDealer + idx * 0.35) : ''))).join('')}</div>` : ''}
-        ${h && h.info ? `<div class="sub2${p !== ctx.me ? anim(afterDealer + idx * 0.35 + 0.2) : ''}">${esc(h.info)}</div>` : ''}
-        ${r ? `<div class="res ${resCls(r.net)}${anim(afterDealer + idx * 0.35 + 0.4)}">${xu(r.net)}</div>` : g.status[p] === 'stand' && g.phase === 'playing' ? '<div class="sub2">Đã dằn</div>' : ''}
+        ${h ? `<div class="hand overlap">${g.phase === 'ended' && p !== ctx.me && since < at
+    ? h.cards.map(() => cardHTML(null, 'sm')).join('') // chưa tới lượt xét: vẫn úp
+    : h.cards.map((c, k) => cardHTML(c, 'sm' + (p !== ctx.me ? anim(at + 0.15 * k) : ''))).join('')}</div>` : ''}
+        ${h && h.info ? `<div class="sub2${p !== ctx.me ? anim(at + 0.7) : ''}">${esc(h.info)}</div>` : ''}
+        ${r ? `<div class="res ${resCls(r.net)}${anim(at + 1.1)}">${xu(r.net)}</div>` : g.status[p] === 'stand' && g.phase === 'playing' ? '<div class="sub2">Đã dằn</div>' : ''}
       </div>`;
     }).join('');
     let mine = '';
@@ -300,5 +330,5 @@
     };
   }
 
-  window.GameUI = { caro, cotuong, baucua, xidach, tienlen, esc, cardHTML };
+  window.GameUI = { caro, cotuong, baucua, xidach, tienlen, esc, cardHTML, xdResultDelay };
 })();
