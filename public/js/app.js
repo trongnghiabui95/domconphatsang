@@ -341,7 +341,12 @@
     if (a.phase !== b.phase && (b.phase === 'playing' || b.phase === 'betting')) snd(s.gameId === 'tienlen' || s.gameId === 'xidach' ? 'deal' : 'click');
     switch (s.gameId) {
       case 'caro': if (JSON.stringify(a.last) !== JSON.stringify(b.last) && b.last) snd('stone'); break;
-      case 'cotuong': if (JSON.stringify(a.last) !== JSON.stringify(b.last) && b.last) snd('piece'); break;
+      case 'cotuong':
+        if (b.ply !== a.ply && b.last) {
+          setTimeout(() => snd(b.lastCap ? 'capture' : 'piece'), 330); // khi quân trượt tới nơi
+          if (b.check && b.phase === 'playing') setTimeout(() => snd('check'), 450);
+        }
+        break;
       case 'tienlen': if (JSON.stringify(a.table) !== JSON.stringify(b.table) && b.table) snd('card'); break;
       case 'phom': if (JSON.stringify(a.lastDiscard) !== JSON.stringify(b.lastDiscard) || a.deck !== b.deck) snd('card'); break;
       case 'loto': break; // tiếng kèn hô số phát trong games2.js

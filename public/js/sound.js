@@ -168,6 +168,9 @@
     lose: (t) => ['G4', 'E4', 'D4', 'C4'].forEach((n, i) => tone(N[n], t + i * 0.2, 0.35, 0.35, 'triangle', sfxGain, N[n] * 0.97)),
     // Kèn "tò te" mở màn trước mỗi lần hô số.
     call: (t) => ['G4', 'C5', 'E5', 'G5'].forEach((n, i) => organ(N[n], t + i * 0.09, i === 3 ? 0.45 : 0.12, 0.3, sfxGain)),
+    // Chiếu tướng: hai tiếng trống dồn + tiếng chiêng ngắn.
+    check: (t) => { tone(150, t, 0.2, 0.7, 'sine', sfxGain, 60); tone(150, t + 0.16, 0.25, 0.7, 'sine', sfxGain, 60); tone(330, t + 0.32, 0.9, 0.25, 'triangle', sfxGain, 300); tone(495, t + 0.32, 0.7, 0.12, 'sine', sfxGain, 470); },
+    capture: (t) => { tone(200, t, 0.12, 0.8, 'sine', sfxGain, 90); noise(t, 0.08, 0.7, sfxGain, 1500, 1.2); noise(t + 0.06, 0.05, 0.4, sfxGain, 3000, 2); },
     error: (t) => tone(180, t, 0.15, 0.3, 'square', sfxGain, 140),
   };
   function play(name) {
