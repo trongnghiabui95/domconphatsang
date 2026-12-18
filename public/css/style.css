@@ -890,3 +890,14 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
 .tn-gain.zero { color: var(--muted); }
 .tn-done { color: var(--firefly); }
 @media (max-width: 600px) { .tn-q { font-size: 17px; padding: 14px; } .tn-opts { grid-template-columns: 1fr; } .tn-opt { min-height: 52px; font-size: 15px; } .tn-board { flex: 1 1 100%; } }
+
+/* ===== Chọn chủ đề câu hỏi ===== */
+.tp-bar { margin: 0 auto 14px; max-width: 760px; padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, .25); border: 1px dashed rgba(255, 204, 77, .45); }
+.tp-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+.tp-head b { color: var(--gold); }
+.tp-head .muted { font-size: 12px; }
+.tp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-chip { border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .06); color: var(--text); padding: 6px 12px; border-radius: 999px; font: 600 13px/1 inherit; cursor: pointer; }
+.tp-chip.on { background: var(--firefly); color: #1b1b1b; border-color: var(--firefly); box-shadow: 0 0 10px var(--firefly-soft); }
+.tp-chip:disabled { cursor: default; }
+.tp-chip:not(.on):disabled { opacity: .6; }

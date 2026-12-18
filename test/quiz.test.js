@@ -144,3 +144,21 @@ test('trắc nghiệm: Đóm máy chơi hết 10 câu, xu bảo toàn', () => {
     assert.equal(sum(room), room.members.length * 1000);
   }
 });
+
+test('chọn chủ đề: chỉ chủ bàn đổi được, câu hỏi đúng chủ đề', () => {
+  const room = fakeRoom(2);
+  room.hostId = 'p0';
+  const game = new tn.TracNghiem(room);
+  assert.throws(() => game.handle('p1', { type: 'topics', topics: ['Đố mẹo'] }));
+  game.handle('p0', { type: 'topics', topics: ['Đố mẹo', 'Không có'] });
+  assert.deepEqual(game.view('p0').topics, ['Đố mẹo']);
+  game.start();
+  for (const i of game.queue) assert.equal(QUESTIONS[i][0], 'Đố mẹo');
+  assert.throws(() => game.handle('p0', { type: 'topics', topics: [] }));
+
+  const v = new vq.VongQuay(room);
+  v.handle('p0', { type: 'topics', topics: ['Văn phòng'] });
+  v.start();
+  for (const i of v.queue) assert.equal(vq.groupOf(vq.PUZZLES[i][0]), 'Văn phòng');
+  for (const t of vq.TOPICS) assert.ok(vq.PUZZLES.filter((p) => vq.groupOf(p[0]) === t).length >= 3, t);
+});

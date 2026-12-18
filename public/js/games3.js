@@ -22,6 +22,25 @@
     }
   }
 
+  // Thanh chọn chủ đề: chủ bàn bấm để bật/tắt, để trống là trộn tất cả.
+  function topicBar(g, ctx) {
+    if (!g.topicList || g.phase === 'playing') return '';
+    const all = !g.topics.length;
+    const host = ctx.isHost;
+    const chip = (t) => `<button class="tp-chip ${!all && g.topics.includes(t) ? 'on' : ''}" data-topic="${esc(t)}" ${host ? '' : 'disabled'}>${esc(t)}</button>`;
+    return `<div class="tp-bar"><div class="tp-head"><b>Chủ đề câu hỏi</b><span class="muted">${host ? 'Chủ bàn chọn một hay nhiều chủ đề' : 'Chủ bàn đang chọn chủ đề'}</span></div>
+      <div class="tp-chips"><button class="tp-chip all ${all ? 'on' : ''}" data-topic="" ${host ? '' : 'disabled'}>🎲 Trộn tất cả</button>${g.topicList.map(chip).join('')}</div></div>`;
+  }
+  function topicClick(e, g, ctx) {
+    const b = e.target.closest('[data-topic]');
+    if (!b || b.disabled) return false;
+    const t = b.dataset.topic;
+    let next = [];
+    if (t) next = g.topics.includes(t) ? g.topics.filter((x) => x !== t) : [...g.topics, t];
+    ctx.act({ type: 'topics', topics: next });
+    return true;
+  }
+
   /* ---------------- Vòng Quay Ô Chữ ---------------- */
   const SEG_COLORS = ['#d7263d', '#f5a623', '#2a9d4b', '#1f6fd1', '#7b3fb6', '#ee7417', '#0f9d9a', '#dd3f7a'];
   const segLabel = (s) => (typeof s === 'number' ? String(s) : { mat: 'MẤT LƯỢT', pha: 'TẮT ĐÈN', x2: 'NHÂN 2', them: 'THÊM LƯỢT', lixi: 'LÌ XÌ' }[s]);
@@ -45,7 +64,8 @@
   function vongquay(area, g, ctx) {
     if (g.phase === 'waiting') {
       ctx.status(`Mỗi người góp ${g.entry} xu vào hũ, ${g.rounds} ô chữ, ai nhiều điểm nhất ăn cả hũ. Chủ phòng bấm <b>Bắt đầu</b>.`);
-      area.innerHTML = `<div class="vq-intro"><div class="vq-wheel-wrap small"><div class="vq-wheel">${wheelSVG(g.wheel)}</div><div class="vq-pointer"></div></div>
+      area.onclick = (e) => topicClick(e, g, ctx);
+      area.innerHTML = `${topicBar(g, ctx)}<div class="vq-intro"><div class="vq-wheel-wrap small"><div class="vq-wheel">${wheelSVG(g.wheel)}</div><div class="vq-pointer"></div></div>
         <p class="muted">Tới lượt thì <b>quay vòng</b>, rồi <b>đoán một chữ cái</b>. Ô chữ có bao nhiêu chữ đó thì nhân bấy nhiêu điểm. Đoán sai là mất lượt.
         Ô <b>Tắt đèn</b> mất sạch điểm vòng, ô <b>Thêm lượt</b> cho một lần đoán sai không mất lượt. Biết đáp án thì bấm <b>Giải ô chữ</b> để ăn điểm cùng 500 điểm thưởng. Gõ không dấu cũng được.</p></div>`;
       return;
@@ -88,7 +108,7 @@
 
     const oldWheel = spinning && !animate ? area.querySelector('#vqWheel') : null;
     keepInputs(area, () => {
-      area.innerHTML = `<div class="vq-top">
+      area.innerHTML = `${topicBar(g, ctx)}<div class="vq-top">
           <div class="vq-wheel-wrap"><div class="vq-wheel" id="vqWheel" style="transform:rotate(${animate ? L.vqFrom : L.vqAngle || 0}deg)">${wheelSVG(g.wheel)}</div><div class="vq-pointer"></div>
             ${myTurn && g.stage === 'spin' && !spinning && g.phase === 'playing' ? '<button class="btn gold vq-spin" data-spin>QUAY 🎡</button>' : ''}</div>
           <div class="vq-side"><div class="vq-head">Ô chữ ${Math.min(g.round + 1, g.rounds)}/${g.rounds} · Hũ <b>${g.pot} xu</b></div>
@@ -110,6 +130,7 @@
       }));
     }
     area.onclick = (e) => {
+      if (topicClick(e, g, ctx)) return;
       if (e.target.closest('[data-spin]')) return ctx.act({ type: 'spin' });
       const k = e.target.closest('[data-l]');
       if (k && !k.disabled) ctx.act({ type: 'guess', letter: k.dataset.l });
@@ -212,7 +233,8 @@
   function tracnghiem(area, g, ctx) {
     if (g.phase === 'waiting') {
       ctx.status(`Mỗi người góp ${g.entry} xu, ${g.rounds} câu hỏi. Chủ phòng bấm <b>Bắt đầu</b>.`);
-      area.innerHTML = `<div class="dg-intro"><div class="tn-logo">❓<span>A</span><span>B</span><span>C</span><span>D</span></div>
+      area.onclick = (e) => topicClick(e, g, ctx);
+      area.innerHTML = `${topicBar(g, ctx)}<div class="dg-intro"><div class="tn-logo">❓<span>A</span><span>B</span><span>C</span><span>D</span></div>
         <p class="muted">Cả bàn cùng trả lời câu hỏi 4 đáp án trong ${g.answerMs / 1000} giây. Đúng được 500 điểm, trả lời càng nhanh thưởng thêm tới 500 điểm,
         đúng liên tiếp từ 3 câu được thêm 100. Toàn câu hỏi vui về đời sống: đố mẹo, văn phòng, ăn uống, Tết, mạng xã hội, tình huống hài, Đóm và J97, toán vui.
         Hết ${g.rounds} câu, ai nhiều điểm nhất ăn cả hũ.</p></div>`;
@@ -267,7 +289,7 @@
         <b>${g.score[p].toLocaleString('vi-VN')}</b></div>`).join('');
     const ring = g.stage === 'answer' && g.phase === 'playing'
       ? `<div class="tn-timer ${leftMs < 5000 ? 'hurry' : ''}" style="--p:${(leftMs / g.answerMs) * 100}"><span>${Math.ceil(leftMs / 1000)}</span></div>` : '';
-    area.innerHTML = `<div class="tn-wrap">
+    area.innerHTML = `${topicBar(g, ctx)}<div class="tn-wrap">
         <div class="tn-main">
           <div class="tn-head"><span class="tn-cat">${esc(g.q.cat)}</span><span class="muted">Câu ${g.round + 1}/${g.rounds} · Hũ <b>${g.pot} xu</b></span>${ring}</div>
           <div class="tn-q">${esc(g.q.text)}</div>
@@ -278,6 +300,7 @@
         <div class="tn-board"><h4>Bảng xếp hạng</h4>${board}</div>
       </div>`;
     area.onclick = (e) => {
+      if (topicClick(e, g, ctx)) return;
       const b = e.target.closest('[data-c]');
       if (!b || b.disabled) return;
       ctx.act({ type: 'answer', choice: +b.dataset.c }, () => { window.Sound && window.Sound.play('click'); });

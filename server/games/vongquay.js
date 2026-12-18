@@ -11,6 +11,14 @@ const FREQ = 'NHAOITGCEMUDLYVSKBRXPQFJWZ'.split('');
 const WHEEL = [100, 300, 'mat', 200, 500, 'x2', 400, 150, 'pha', 600, 250, 'them', 800, 350, 'lixi', 1000];
 
 const { PUZZLES } = require('./quizdata');
+// Gom chủ đề ô chữ thành nhóm lớn để chủ bàn chọn.
+const GROUPS = [
+  ['Nhạc & phim', /Bài hát mùa xuân|Phim|Chương trình/], ['Jack & Đóm', /Jack|Câu nói vui|sân chơi|Hội|Đom đóm/],
+  ['Tết', /Tết|Năm âm lịch|Lời chúc|Câu đối|Hoa ngày/], ['Ẩm thực', /Ẩm thực/], ['Địa danh', /Địa danh|Biệt danh/],
+  ['Truyện & văn học', /Truyện|Văn học/], ['Văn phòng', /văn phòng/i], ['Con giáp & thành ngữ', /Con giáp|Thành ngữ/],
+];
+const groupOf = (cat) => (GROUPS.find(([, re]) => re.test(cat)) || ['Khác'])[0];
+const TOPICS = GROUPS.map((g) => g[0]);
 
 const strip = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, (c) => (c === 'đ' ? 'd' : 'D')).toUpperCase();
 const isLetter = (ch) => /[A-Z]/.test(strip(ch));
@@ -18,7 +26,7 @@ const norm = (s) => strip(String(s || '')).replace(/[^A-Z0-9]/g, '');
 
 class VongQuay {
   static meta = { id: 'vongquay', name: 'Vòng Quay Ô Chữ', minPlayers: 1, maxPlayers: 4, bots: true, icon: '🎡' };
-  constructor(room, rnd = Math.random) { this.room = room; this.rnd = rnd; this.phase = 'waiting'; }
+  constructor(room, rnd = Math.random) { this.room = room; this.rnd = rnd; this.phase = 'waiting'; this.topics = []; }
 
   start() {
     this.players = this.room.seats().map((p) => p.id).filter((p) => this.room.coinsOf(p) >= ENTRY);
@@ -26,14 +34,15 @@ class VongQuay {
     this.pot = 0;
     for (const p of this.players) { this.room.addCoins(p, -ENTRY); this.pot += ENTRY; }
     this.total = Object.fromEntries(this.players.map((p) => [p, 0]));
-    const pool = PUZZLES.map((x, i) => i).sort(() => this.rnd() - 0.5);
-    this.queue = pool.slice(0, ROUNDS);
+    const pool = PUZZLES.map((x, i) => i).filter((i) => !this.topics.length || this.topics.includes(groupOf(PUZZLES[i][0]))).sort(() => this.rnd() - 0.5);
+    this.rounds = Math.min(ROUNDS, pool.length);
+    this.queue = pool.slice(0, this.rounds);
     this.round = 0;
     this.turn = Math.floor(this.rnd() * this.players.length);
     this.result = null; this.results = null; this.winner = null;
     this.phase = 'playing';
     this.newRound();
-    this.room.log(`Vòng quay khởi động! ${this.players.length} người, hũ ${this.pot} xu, ${ROUNDS} ô chữ.`);
+    this.room.log(`Vòng quay khởi động! ${this.players.length} người, hũ ${this.pot} xu, ${this.rounds} ô chữ${this.topics.length ? ` (${this.topics.join(', ')})` : ''}.`);
   }
 
   newRound() {
@@ -46,7 +55,7 @@ class VongQuay {
     this.value = null;
     this.spin = null;
     this.roundResult = null;
-    this.event = { text: `Ô chữ ${this.round + 1}/${ROUNDS}: ${cat} (${norm(text).length} chữ cái)`, t: Date.now() };
+    this.event = { text: `Ô chữ ${this.round + 1}/${this.rounds}: ${cat} (${norm(text).length} chữ cái)`, t: Date.now() };
   }
 
   turnPlayer() { return this.phase === 'playing' && this.stage !== 'solved' ? this.players[this.turn] : null; }
@@ -56,7 +65,7 @@ class VongQuay {
   tick() {
     if (this.phase !== 'playing' || this.stage !== 'solved') return;
     this.round += 1;
-    if (this.round >= ROUNDS) return this.finish();
+    if (this.round >= this.rounds) return this.finish();
     this.newRound();
   }
 
@@ -71,6 +80,7 @@ class VongQuay {
   }
 
   handle(pid, a) {
+    if (a.type === 'topics') return this.setTopics(pid, a.topics);
     if (this.phase !== 'playing') throw new Error('Ván chưa bắt đầu');
     if (this.turnPlayer() !== pid) throw new Error('Chưa tới lượt bạn');
     const name = this.room.nameOf(pid);
@@ -159,12 +169,21 @@ class VongQuay {
     return { type: 'guess', letter: FREQ.find((c) => left.includes(c)) || left[0] };
   }
 
+  // Chủ bàn chọn chủ đề trước khi bắt đầu; để trống là trộn tất cả.
+  setTopics(pid, list) {
+    if (this.phase === 'playing') throw new Error('Đang chơi, chờ hết ván');
+    if (pid !== this.room.hostId) throw new Error('Chỉ chủ bàn được chọn chủ đề');
+    this.topics = (Array.isArray(list) ? list : []).filter((t) => TOPICS.includes(t));
+    if (this.topics.length === TOPICS.length) this.topics = [];
+  }
+
   view(pid) {
-    if (this.phase === 'waiting') return { phase: 'waiting', entry: ENTRY, rounds: ROUNDS, wheel: WHEEL };
+    const pick = { topicList: TOPICS, topics: this.topics };
+    if (this.phase === 'waiting') return { phase: 'waiting', entry: ENTRY, rounds: ROUNDS, wheel: WHEEL, ...pick };
     const g = new Set(this.guessed);
     const words = this.puzzle.text.split(' ').map((w) => w.split('').map((ch) => (isLetter(ch) ? (g.has(strip(ch)) ? ch : '') : ch)));
     return {
-      phase: this.phase, players: this.players, wheel: WHEEL, entry: ENTRY, rounds: ROUNDS, round: this.round,
+      ...pick, phase: this.phase, players: this.players, wheel: WHEEL, entry: ENTRY, rounds: this.rounds, round: this.round,
       pot: this.pot, total: this.total, rs: this.rs, extra: this.extra, turn: this.turnPlayer(), stage: this.stage,
       value: this.value, spin: this.spin, guessed: this.guessed, cat: this.puzzle.cat, hint: this.puzzle.hint, words, event: this.event,
       roundResult: this.roundResult, result: this.result, results: this.results, winner: this.winner, alphabet: ALPHABET,
@@ -172,4 +191,4 @@ class VongQuay {
   }
 }
 
-module.exports = { VongQuay, PUZZLES, WHEEL, norm, strip };
+module.exports = { VongQuay, PUZZLES, WHEEL, TOPICS, groupOf, norm, strip };

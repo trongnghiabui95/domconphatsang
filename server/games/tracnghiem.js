@@ -1,6 +1,7 @@
 'use strict';
 // Trắc Nghiệm Đóm: cả bàn cùng trả lời câu hỏi 4 đáp án, đúng và nhanh thì nhiều điểm.
 const { QUESTIONS } = require('./quizbank');
+const TOPICS = [...new Set(QUESTIONS.map((q) => q[0]))];
 const ENTRY = 30;
 const ROUNDS = 10;
 const ANSWER_MS = Number(process.env.TN_ANSWER_MS) || 15000;
@@ -10,7 +11,7 @@ const SPEED = 500; // thưởng thêm theo độ nhanh
 
 class TracNghiem {
   static meta = { id: 'tracnghiem', name: 'Trắc Nghiệm Đóm', minPlayers: 1, maxPlayers: 10, bots: true, icon: '❓' };
-  constructor(room, rnd = Math.random) { this.room = room; this.rnd = rnd; this.phase = 'waiting'; }
+  constructor(room, rnd = Math.random) { this.room = room; this.rnd = rnd; this.phase = 'waiting'; this.topics = []; }
 
   start() {
     this.players = this.room.seats().map((p) => p.id).filter((p) => this.room.coinsOf(p) >= ENTRY);
@@ -19,11 +20,13 @@ class TracNghiem {
     for (const p of this.players) { this.room.addCoins(p, -ENTRY); this.pot += ENTRY; }
     this.score = Object.fromEntries(this.players.map((p) => [p, 0]));
     this.streak = Object.fromEntries(this.players.map((p) => [p, 0]));
-    this.queue = shuffle(QUESTIONS.map((x, i) => i), this.rnd).slice(0, ROUNDS);
+    const pool = QUESTIONS.map((x, i) => i).filter((i) => !this.topics.length || this.topics.includes(QUESTIONS[i][0]));
+    this.rounds = Math.min(ROUNDS, pool.length);
+    this.queue = shuffle(pool, this.rnd).slice(0, this.rounds);
     this.round = -1;
     this.result = null; this.results = null; this.winner = null;
     this.phase = 'playing';
-    this.room.log(`Trắc Nghiệm Đóm bắt đầu! ${ROUNDS} câu hỏi, hũ ${this.pot} xu.`);
+    this.room.log(`Trắc Nghiệm Đóm bắt đầu! ${this.rounds} câu hỏi${this.topics.length ? ` (${this.topics.join(', ')})` : ''}, hũ ${this.pot} xu.`);
     this.nextQuestion();
   }
 
@@ -60,7 +63,7 @@ class TracNghiem {
   tick() {
     if (this.phase !== 'playing') return;
     if (this.stage === 'reveal') {
-      if (this.round + 1 >= ROUNDS) return this.finish();
+      if (this.round + 1 >= this.rounds) return this.finish();
       return this.nextQuestion();
     }
     const now = Date.now();
@@ -117,6 +120,7 @@ class TracNghiem {
   }
 
   handle(pid, a) {
+    if (a.type === 'topics') return this.setTopics(pid, a.topics);
     if (this.phase !== 'playing') throw new Error('Ván chưa bắt đầu');
     if (!this.players.includes(pid)) throw new Error('Bạn không chơi ván này');
     if (a.type !== 'answer') throw new Error('Hành động không hợp lệ');
@@ -128,11 +132,20 @@ class TracNghiem {
     if (this.allAnswered()) this.tickNow = true;
   }
 
+  // Chủ bàn chọn chủ đề trước khi bắt đầu; để trống là trộn tất cả.
+  setTopics(pid, list) {
+    if (this.phase === 'playing') throw new Error('Đang chơi, chờ hết ván');
+    if (pid !== this.room.hostId) throw new Error('Chỉ chủ bàn được chọn chủ đề');
+    this.topics = (Array.isArray(list) ? list : []).filter((t) => TOPICS.includes(t));
+    if (this.topics.length === TOPICS.length) this.topics = [];
+  }
+
   view(pid) {
-    if (this.phase === 'waiting') return { phase: 'waiting', entry: ENTRY, rounds: ROUNDS, answerMs: ANSWER_MS };
+    const pick = { topicList: TOPICS, topics: this.topics };
+    if (this.phase === 'waiting') return { phase: 'waiting', entry: ENTRY, rounds: ROUNDS, answerMs: ANSWER_MS, ...pick };
     const shown = this.stage === 'reveal' || this.phase === 'ended';
     return {
-      phase: this.phase, players: this.players, entry: ENTRY, rounds: ROUNDS, round: this.round, pot: this.pot,
+      ...pick, phase: this.phase, players: this.players, entry: ENTRY, rounds: this.rounds, round: this.round, pot: this.pot,
       stage: this.stage, left: Math.max(0, this.deadline - Date.now()), answerMs: ANSWER_MS,
       q: { cat: this.q.cat, text: this.q.text, options: this.q.options },
       answered: Object.keys(this.answers), myAnswer: this.answers[pid] ? this.answers[pid].choice : null,
@@ -147,4 +160,4 @@ function shuffle(a, rnd) {
   return a;
 }
 
-module.exports = { TracNghiem };
+module.exports = { TracNghiem, TOPICS };
