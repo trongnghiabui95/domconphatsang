@@ -162,3 +162,19 @@ test('chọn chủ đề: chỉ chủ bàn đổi được, câu hỏi đúng ch
   for (const i of v.queue) assert.equal(vq.groupOf(vq.PUZZLES[i][0]), 'Văn phòng');
   for (const t of vq.TOPICS) assert.ok(vq.PUZZLES.filter((p) => vq.groupOf(p[0]) === t).length >= 3, t);
 });
+
+test('ít lặp: cùng một bàn, các ván liên tiếp không ra trùng câu cho tới khi hết câu', () => {
+  const room = fakeRoom(1);
+  room.hostId = 'p0';
+  const game = new tn.TracNghiem(room);
+  game.handle('p0', { type: 'topics', topics: ['Đố mẹo'] });
+  const seen = new Set();
+  const n = QUESTIONS.filter((q) => q[0] === 'Đố mẹo').length;
+  for (let r = 0; r < Math.floor(n / 10); r++) {
+    game.start();
+    for (const i of game.queue) { assert.ok(!seen.has(i), 'không lặp'); seen.add(i); }
+    game.phase = 'ended';
+  }
+  game.start();
+  assert.equal(game.queue.length, 10);
+});
