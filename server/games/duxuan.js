@@ -53,7 +53,7 @@ const CARDS = [
 const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 class DuXuan {
-  static meta = { id: 'duxuan', name: 'Đóm Du Xuân', minPlayers: 2, maxPlayers: 4, bots: true, icon: '🎲' };
+  static meta = { id: 'duxuan', name: 'Cờ Tỷ Phú', minPlayers: 2, maxPlayers: 4, bots: true, icon: '🎲' };
   constructor(room, rnd = Math.random) { this.room = room; this.rnd = rnd; this.phase = 'waiting'; }
 
   start() {
@@ -79,7 +79,7 @@ class DuXuan {
     this.card = null;
     this.result = null; this.results = null; this.winner = null;
     this.phase = 'playing';
-    this.room.log(`Đóm Du Xuân bắt đầu! Mỗi người ${START_CASH} lộc, chơi ${MAX_ROUNDS} vòng, hũ ${this.pot} xu.`);
+    this.room.log(`Cờ Tỷ Phú (Đóm Du Xuân) bắt đầu! Mỗi người ${START_CASH} lộc, chơi ${MAX_ROUNDS} vòng, hũ ${this.pot} xu.`);
     this.beginTurn();
   }
 
@@ -141,7 +141,7 @@ class DuXuan {
     this.cash[p] = 0;
     this.owner = this.owner.map((o) => (o === p ? null : o));
     this.say(`${this.name(p)} cháy túi, dừng cuộc du xuân 😵`);
-    this.room.log(`${this.name(p)} cháy túi trong Đóm Du Xuân`);
+    this.room.log(`${this.name(p)} cháy túi trong Cờ Tỷ Phú`);
   }
 
   roll(p) {
@@ -243,7 +243,7 @@ class DuXuan {
     this.result = { winners, worth: Object.fromEntries(this.players.map((p) => [p, this.out.includes(p) ? 0 : this.worth(p)])), pot: this.pot };
     const names = winners.map((p) => this.name(p)).join(', ');
     this.say(`Hết cuộc du xuân! ${names} giàu nhất với ${best} lộc 🏆`);
-    this.room.log(`${names} thắng Đóm Du Xuân, ${winners.length > 1 ? 'chia' : 'ăn'} hũ ${this.pot} xu 🎉`);
+    this.room.log(`${names} thắng Cờ Tỷ Phú, ${winners.length > 1 ? 'chia' : 'ăn'} hũ ${this.pot} xu 🎉`);
   }
 
   handle(pid, a) {

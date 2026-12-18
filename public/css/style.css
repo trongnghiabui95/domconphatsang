@@ -940,6 +940,7 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
 .dx-center { grid-row: 2 / 6; grid-column: 2 / 6; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .dx-intro { justify-content: center; text-align: center; font-size: 14px; }
 .dx-intro p { margin: 4px 0; }
+.dx-sub { color: var(--gold); font-weight: 700; font-size: 13px; margin-top: -4px; }
 .dx-logo { font-size: 26px; font-weight: 900; color: var(--firefly); text-shadow: 0 0 14px var(--firefly-soft); }
 .dx-head { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
 .dx-head b { color: var(--gold); }

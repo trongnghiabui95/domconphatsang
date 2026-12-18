@@ -45,7 +45,7 @@
     vongquay: 'Quay vòng, đoán chữ, giải ô chữ',
     doangia: 'Gần nhất mà không vượt giá thì thắng',
     tracnghiem: 'Cả bàn cùng trả lời, đúng và nhanh',
-    duxuan: 'Đổ xúc xắc du xuân, mua đất, thu tiền ghé chơi',
+    duxuan: 'Bản Đóm Du Xuân: đổ xúc xắc, mua đất, thu tiền ghé chơi',
   };
 
   const socket = io({ auth: { pid: store.pid } });

@@ -39,7 +39,7 @@
     if (g.phase === 'waiting') {
       ctx.status('2–4 người, mỗi người góp ' + g.entry + ' xu. Chủ phòng thêm Đóm máy rồi bấm <b>Bắt đầu</b>.');
       area.innerHTML = `<div class="dx-wrap"><div class="dx-board">${g.board.map((c, i) => cellHTML(c, i, g)).join('')}
-        <div class="dx-center dx-intro"><div class="dx-logo">🎲 Đóm Du Xuân</div>
+        <div class="dx-center dx-intro"><div class="dx-logo">🎲 Cờ Tỷ Phú</div><div class="dx-sub">Bản Đóm Du Xuân · đơn giản, chơi nhanh</div>
         <p>Đổ 2 xúc xắc đi vòng quanh nước Việt, gặp đất du lịch thì mua, người khác ghé phải trả tiền ghé chơi.
         Gom đủ 2 ô cùng màu thì tiền ghé chơi nhân đôi. Qua <b>Giao Thừa</b> nhận ${g.passBonus} lộc.</p>
         <p>🧧 Bao Lì Xì: rút thẻ may rủi · 💡 Tiền điện: góp vào hũ · 💐 Chợ Hoa: hốt hũ · 🚗 Kẹt xe: nghỉ một lượt · 🛕 Lễ chùa: hái lộc.</p>
