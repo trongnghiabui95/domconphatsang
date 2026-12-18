@@ -6,8 +6,10 @@ const { XiDach } = require('./games/xidach');
 const { TienLen } = require('./games/tienlen');
 const { Phom } = require('./games/phom');
 const { Loto } = require('./games/loto');
+const { VongQuay } = require('./games/vongquay');
+const { DoanGia } = require('./games/doangia');
 
-const GAMES = { caro: Caro, cotuong: Xiangqi, baucua: BauCua, xidach: XiDach, tienlen: TienLen, phom: Phom, loto: Loto };
+const GAMES = { caro: Caro, cotuong: Xiangqi, baucua: BauCua, xidach: XiDach, tienlen: TienLen, phom: Phom, loto: Loto, vongquay: VongQuay, doangia: DoanGia };
 const START_COINS = 1000;
 const BOT_NAMES = ['Đóm Vàng', 'Đóm Xanh', 'Đóm Nhỏ', 'Đóm Lì Xì', 'Đóm Mai', 'Đóm Đào', 'Đóm Bánh Chưng'];
 const MAX_CHAT = 60;
@@ -142,6 +144,7 @@ class Room {
       try { this.game.tick(); } catch (e) { console.error('tick error', e); }
       this.onChange(this);
       this.scheduleTick();
+      this.scheduleBots();
     }, ms);
     if (this.tickTimer.unref) this.tickTimer.unref();
   }
@@ -149,6 +152,17 @@ class Room {
   action(pid, a) {
     if (!a || typeof a !== 'object') throw new Error('Hành động không hợp lệ');
     this.game.handle(pid, a);
+    this.afterMove();
+  }
+
+  // Sau mỗi nước: trò cần nhịp mới (vd. ai cũng đã đoán giá) thì đặt lại hẹn giờ.
+  afterMove() {
+    if (this.game.tickNow) {
+      this.game.tickNow = false;
+      if (this.tickTimer) clearTimeout(this.tickTimer);
+      this.tickTimer = null;
+    }
+    this.scheduleTick();
     this.scheduleBots();
   }
 
@@ -178,8 +192,8 @@ class Room {
         }
       }
       this.onChange(this);
-      this.scheduleBots();
-    }, Room.BOT_DELAY);
+      this.afterMove();
+    }, Room.BOT_DELAY * (this.game.botPace ? this.game.botPace() : 1));
   }
 
   dispose() {

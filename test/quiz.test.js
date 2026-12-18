@@ -1,0 +1,96 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const vq = require('../server/games/vongquay');
+const dg = require('../server/games/doangia');
+const { PUZZLES, ITEMS } = require('../server/games/quizdata');
+
+function fakeRoom(n) {
+  const members = Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, coins: 1000, seat: true, isBot: true }));
+  return {
+    members, seats: () => members, member: (id) => members.find((m) => m.id === id),
+    nameOf: (id) => id, coinsOf: (id) => members.find((m) => m.id === id).coins,
+    addCoins(id, v) { const m = members.find((x) => x.id === id); m.coins = Math.max(0, m.coins + v); },
+    log() {},
+  };
+}
+const sum = (room) => room.members.reduce((t, m) => t + m.coins, 0);
+
+test('bộ câu đố: đủ nhiều, không trùng, chỉ có chữ cái và số', () => {
+  assert.ok(PUZZLES.length >= 150);
+  assert.equal(new Set(PUZZLES.map((p) => p[1])).size, PUZZLES.length);
+  for (const [, text] of PUZZLES) assert.match(vq.norm(text), /^[A-Z0-9]+$/, text);
+  assert.ok(ITEMS.length >= 40);
+  for (const it of ITEMS) assert.ok(it[3] >= 1000 && it[3] <= 100000000, it[1]);
+});
+
+test('vòng quay: so đáp án bỏ dấu', () => {
+  assert.equal(vq.norm('đinh mùi'), vq.norm('ĐINH MÙI'));
+  assert.equal(vq.norm('Dinh Mui'), 'DINHMUI');
+});
+
+test('vòng quay: Đóm máy chơi hết 3 ô chữ, xu bảo toàn', () => {
+  for (let g = 0; g < 30; g++) {
+    const room = fakeRoom(1 + (g % 4));
+    const game = new vq.VongQuay(room);
+    game.start();
+    let steps = 0;
+    while (game.phase === 'playing' && steps++ < 2000) {
+      if (game.stage === 'solved') { game.tick(); continue; }
+      const p = game.turnPlayer();
+      game.handle(p, game.botAction(p));
+    }
+    assert.equal(game.phase, 'ended');
+    assert.equal(sum(room), room.members.length * 1000);
+    assert.ok(game.result.winners.length >= 1);
+  }
+});
+
+test('vòng quay: đoán chữ đúng được cộng điểm, sai mất lượt', () => {
+  const room = fakeRoom(2);
+  const game = new vq.VongQuay(room, () => 0); // luôn quay vào ô đầu (100 điểm)
+  game.start();
+  game.puzzle = { cat: 'x', text: 'BÁNH CHƯNG', hint: '' };
+  const p = game.turnPlayer();
+  game.handle(p, { type: 'spin' });
+  game.handle(p, { type: 'guess', letter: 'n' });
+  assert.equal(game.rs[p], 200);
+  assert.equal(game.turnPlayer(), p);
+  game.handle(p, { type: 'spin' });
+  game.handle(p, { type: 'guess', letter: 'Z' });
+  assert.notEqual(game.turnPlayer(), p);
+  const q = game.turnPlayer();
+  game.handle(q, { type: 'solve', text: 'banh chung' });
+  assert.equal(game.stage, 'solved');
+  assert.equal(game.total[q], 500);
+});
+
+test('đoán giá: gần nhất mà không vượt thì thắng, trúng phóc 3 điểm', () => {
+  const room = fakeRoom(3);
+  room.members.forEach((m) => { m.isBot = false; });
+  const game = new dg.DoanGia(room);
+  game.start();
+  const price = game.item.price;
+  game.handle('p0', { type: 'guess', value: price + 1000 });
+  game.handle('p1', { type: 'guess', value: Math.max(1000, price - 1000) });
+  game.handle('p2', { type: 'guess', value: Math.max(1000, price - 50000) });
+  assert.ok(game.tickNow);
+  game.tick();
+  assert.equal(game.stage, 'reveal');
+  assert.deepEqual(game.roundResult.winners, ['p1']);
+  assert.equal(game.view('p0').roundResult.price, price);
+});
+
+test('đoán giá: Đóm máy chơi hết ván, xu bảo toàn, không lộ giá khi đang đoán', () => {
+  for (let g = 0; g < 20; g++) {
+    const room = fakeRoom(1 + (g % 6));
+    const game = new dg.DoanGia(room);
+    game.start();
+    assert.equal(game.view('p0').roundResult, null);
+    assert.ok(!('price' in game.view('p0').item));
+    let steps = 0;
+    while (game.phase === 'playing' && steps++ < 50) { game.deadline = 0; game.tick(); }
+    assert.equal(game.phase, 'ended');
+    assert.equal(sum(room), room.members.length * 1000);
+  }
+});
