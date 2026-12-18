@@ -45,6 +45,7 @@
     vongquay: 'Quay vòng, đoán chữ, giải ô chữ',
     doangia: 'Gần nhất mà không vượt giá thì thắng',
     tracnghiem: 'Cả bàn cùng trả lời, đúng và nhanh',
+    duxuan: 'Đổ xúc xắc du xuân, mua đất, thu tiền ghé chơi',
   };
 
   const socket = io({ auth: { pid: store.pid } });
@@ -99,8 +100,9 @@
     vongquay: '<div class="mini-vq"><div class="w"></div><div class="t"><span>T</span><span></span><span>T</span></div></div>',
     doangia: '<div class="mini-dg"><span>🏷️</span><b>???đ</b></div>',
     tracnghiem: '<div class="mini-tn"><span class="r">▲</span><span class="b">◆</span><span class="y">●</span><span class="g">■</span></div>',
+    duxuan: '<div class="mini-dx"><span class="a">🏔️</span><span class="b">🏮</span><span class="c">🏝️</span><b>⚄⚂</b></div>',
   };
-  const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người', tracnghiem: '1–10 người' };
+  const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người', tracnghiem: '1–10 người', duxuan: '2–4 người' };
   let allRooms = [];
   let lobbyGame = null;
   const show = (id) => ['#home', '#lobby', '#room'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
@@ -332,6 +334,10 @@
       case 'tracnghiem':
         if (b.stage === 'reveal' && a.stage !== 'reveal' && b.roundResult) snd(b.roundResult.gains[store.pid] ? 'pop' : (b.players || []).includes(store.pid) ? 'error' : 'pop');
         if (b.round !== a.round && b.phase === 'playing') snd('turn');
+        break;
+      case 'duxuan':
+        if (b.dice && (!a.dice || a.dice.seq !== b.dice.seq)) snd('shake');
+        if (b.turn !== a.turn && b.turn === store.pid && b.phase === 'playing') setTimeout(() => snd('turn'), 900);
         break;
       case 'doangia':
         if (b.stage === 'reveal' && a.stage !== 'reveal') snd('shake');
