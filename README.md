@@ -69,7 +69,7 @@ public/
 test/             node --test
 ```
 
-Trò thời gian thực thì kế thừa `LiveGame` trong `server/games/live.js` (nhịp 20 lần/giây, tiền vào cửa, ảnh mặt), xem `ran.js` và `sung.js`. Trò hỗn chiến đơn giản thì kế thừa `Brawl` (`brawl.js`) và dùng `LiveKit` ở trình duyệt, xem `huc.js`.
+Trò thời gian thực thì kế thừa `LiveGame` trong `server/games/live.js` (nhịp 20 lần/giây hẹn theo mốc cố định, tiền vào cửa, ảnh mặt), xem `ran.js` và `sung.js`. Trò hỗn chiến đơn giản thì kế thừa `Brawl` (`brawl.js`) và dùng `LiveKit` ở trình duyệt, xem `huc.js`.
 
 Thêm trò mới: viết một class trong `server/games/` có `static meta`, `start()`, `handle(pid, action)`, `view(pid)` (và `botAction(pid)` nếu có máy chơi), đăng ký trong `server/rooms.js`, rồi thêm hàm vẽ trong `public/js/games.js`.
 

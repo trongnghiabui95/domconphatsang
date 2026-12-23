@@ -196,11 +196,13 @@ class Ran extends LiveGame {
   }
 
   // Lệnh lái tới rất dày nên đi đường riêng, không qua handle() để khỏi phát lại cả phòng.
-  steer(pid, { a, b }) {
+  // n là số thứ tự lệnh, gửi trả trong snapshot để trình duyệt biết máy chủ đã nhận tới lệnh nào.
+  steer(pid, { a, b, n }) {
     if (this.phase !== 'playing' || typeof a !== 'number' || !Number.isFinite(a)) return;
     const s = this.snakes.find((x) => x.pid === pid);
     if (!s || !s.alive) return;
     s.target = wrap(a); s.boost = !!b;
+    if (Number.isSafeInteger(n)) s.ack = n;
   }
 
   describe(s) { return { i: s.i, pid: s.pid, name: s.name, color: s.color, face: s.face }; }
@@ -209,7 +211,7 @@ class Ran extends LiveGame {
   snapshot() {
     const e = this.ev, out = {
       t: this.tickNo, l: this.timeLeft(),
-      s: this.snakes.filter((s) => s.alive).map((s) => [s.i, r1(s.x), r1(s.y), r3(s.a), r1(s.m), (s.boost && s.m > BOOST_MIN ? 1 : 0) | (s.shield > 0 ? 2 : 0)]),
+      s: this.snakes.filter((s) => s.alive).map((s) => [s.i, r1(s.x), r1(s.y), r3(s.a), r1(s.m), (s.boost && s.m > BOOST_MIN ? 1 : 0) | (s.shield > 0 ? 2 : 0), ...(s.ack ? [s.ack] : [])]),
     };
     for (const k of Object.keys(e)) if (e[k].length) out[k] = e[k];
     return out;

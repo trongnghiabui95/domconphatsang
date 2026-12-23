@@ -32,11 +32,16 @@ class LiveGame {
     this.endAt = Date.now() + this.roundMs;
     this.phase = 'playing';
     this.last = Date.now();
-    this.timer = setInterval(() => this.loop(), TICK);
+    this.schedule();
+  }
+
+  // Hẹn theo mốc nhịp kế tiếp. setInterval mỗi lần trễ ~1ms rồi cộng dồn, gói tin tới lúc sớm lúc muộn cả một nhịp.
+  schedule() {
+    this.timer = setTimeout(() => { this.loop(); if (this.phase === 'playing' && this.timer) this.schedule(); }, Math.max(1, this.last + TICK - Date.now()));
     if (this.timer.unref) this.timer.unref();
   }
 
-  dispose() { if (this.timer) clearInterval(this.timer); this.timer = null; }
+  dispose() { if (this.timer) clearTimeout(this.timer); this.timer = null; }
 
   payIn(pid) {
     this.room.addCoins(pid, -ENTRY); this.pot += ENTRY;
