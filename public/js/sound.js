@@ -1,4 +1,4 @@
-// Âm thanh tự tạo bằng Web Audio: nhạc nền ngũ cung ngày Tết + tiếng động trong game.
+// Âm thanh tự tạo bằng Web Audio: nhạc nền theo mùa (Tết ngũ cung, Noel chuông) + tiếng động trong game.
 (function () {
   const store = {
     get music() { return localStorage.getItem('dom.music') !== '0'; },
@@ -110,12 +110,43 @@
     if (b === 3) tone(800, t, 0.06, 0.12, 'square', musicGain, 780); // mõ gõ
   }
 
-  let mode = 'normal', wantMode = 'normal';
+  /* ----- Nhạc Noel: chuông ngân, bass êm và lục lạc xe tuần lộc, hết bài này sang bài kia ----- */
+  let song = 0;
+  function bell(freq, t, dur, vol) {
+    [[1, 1, 1], [2, 0.35, 0.7], [4.2, 0.12, 0.25]].forEach(([mul, v, d]) => tone(freq * mul, t, dur * d, vol * v, 'sine', musicGain));
+  }
+  function noelStep(t) {
+    const s = window.NoelSongs[song];
+    const n = s.at[step], b = step % s.bar, waltz = s.bar === 6;
+    if (n) bell(n.f, t, Math.max(0.9, n.dur * s.step + 0.7), 0.4);
+    const h = s.harmony[Math.floor(step / s.bar)];
+    const c = h[h.length > 1 && b >= s.bar / 2 ? 1 : 0];
+    if (!s.drums) { // bài êm: rải hợp âm
+      if (b === 0) tone(c[0] / 2, t, s.step * 6, 0.35, 'sine', musicGain);
+      tone(c[[0, 1, 2, 2, 1, 1][b]], t, 0.9, 0.13, 'triangle', musicGain);
+      return;
+    }
+    if (b === 0 || (!waltz && b === 4)) tone(b && h.length < 2 ? c[2] / 2 : c[0] / 2, t, 0.45, 0.5, 'triangle', musicGain);
+    if (waltz ? b === 2 || b === 4 : b === 2 || b === 6) c.forEach((f) => tone(f, t, 0.28, 0.1, 'triangle', musicGain));
+    if (b % 2 === 0) noise(t, 0.09, b === 0 ? 0.3 : 0.2, musicGain, 7800, 3);
+    else noise(t, 0.05, 0.08, musicGain, 9200, 3);
+  }
+
+  const baseMode = () => (window.Theme.isNoel() ? 'noel' : 'normal');
+  const barLen = () => (mode === 'noel' ? window.NoelSongs[song].bar : 8);
+  let mode = baseMode(), wantMode = mode;
   function schedule() {
     while (nextTime < ctx.currentTime + 0.6) {
       // Chỉ đổi bài ở đầu ô nhịp cho khỏi hụt nhịp.
-      if (wantMode !== mode && step % 8 === 0) { mode = wantMode; step = 0; }
+      if (wantMode !== mode && step % barLen() === 0) { mode = wantMode; step = 0; }
       if (mode === 'fair') { fairStep(step, nextTime); step++; nextTime += FAIR_STEP; continue; }
+      if (mode === 'noel') {
+        const s = window.NoelSongs[song];
+        noelStep(nextTime);
+        nextTime += s.step;
+        if (++step >= s.length) { step = 0; song = (song + 1) % window.NoelSongs.length; nextTime += 0.6; }
+        continue;
+      }
       const i = step % MELODY.length;
       const n = MELODY[i];
       if (n !== '_') pluck(N[n], nextTime, 0.8, 0.35, musicGain, i % 8 === 0);
@@ -138,8 +169,8 @@
   }
   function stopMusic() { clearInterval(musicTimer); musicTimer = null; }
   function setMode(m) {
-    wantMode = m === 'fair' ? 'fair' : 'normal';
-    if (ctx && musicTimer && wantMode !== mode && step % 8 !== 0) step = Math.ceil(step / 8) * 8; // vào bài mới ngay ô kế
+    wantMode = m === 'fair' ? 'fair' : baseMode();
+    if (ctx && musicTimer && wantMode !== mode && step % barLen() !== 0) step = Math.ceil(step / barLen()) * barLen(); // vào bài mới ngay ô kế
   }
   // Hạ nhỏ nhạc khi nhà cái đang hô cho nghe rõ.
   function duck(on) {
@@ -197,12 +228,15 @@
   function drawToggles() {
     const box = document.getElementById('soundBox');
     if (!box) return;
-    box.innerHTML = `<button class="snd ${store.music ? 'on' : ''}" data-k="music" title="Nhạc nền" aria-pressed="${store.music}">${store.music ? '🎵' : '🔇'}</button>`
+    const noel = window.Theme.isNoel();
+    box.innerHTML = `<button class="snd" data-k="theme" title="${noel ? 'Đổi sang giao diện Tết' : 'Đổi sang giao diện Noel'}" aria-label="${noel ? 'Đổi sang giao diện Tết' : 'Đổi sang giao diện Noel'}">${noel ? '🎄' : '🧧'}</button>`
+      + `<button class="snd ${store.music ? 'on' : ''}" data-k="music" title="Nhạc nền" aria-pressed="${store.music}">${store.music ? '🎵' : '🔇'}</button>`
       + `<button class="snd ${store.sfx ? 'on' : ''}" data-k="sfx" title="Tiếng động" aria-pressed="${store.sfx}">${store.sfx ? '🔔' : '🔕'}</button>`;
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('#soundBox [data-k]');
     if (!b) return;
+    if (b.dataset.k === 'theme') { window.Theme.toggle(); return; }
     init();
     if (b.dataset.k === 'music') {
       store.music = !store.music;
@@ -211,5 +245,9 @@
     drawToggles();
   });
   drawToggles();
+  window.addEventListener('themechange', () => {
+    drawToggles();
+    if (wantMode !== 'fair') setMode('normal');
+  });
   window.Sound = { play, setMode, duck };
 })();

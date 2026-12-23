@@ -171,7 +171,7 @@ function createServer() {
     }, 'chat'));
     socket.on('react', handler(({ emoji }) => {
       const room = currentRoom();
-      const allowed = ['🧧', '🌸', '🎆', '🔥', '😂', '👏', '✨', '🐉'];
+      const allowed = ['🎄', '🎅', '❄️', '🎁', '🧧', '🌸', '🎆', '🔥', '😂', '👏', '✨', '🐉'];
       if (!allowed.includes(emoji)) throw new Error('Không hỗ trợ');
       io.to(`room:${room.code}`).emit('react', { emoji, name: room.nameOf(pid) });
     }, 'chat'));

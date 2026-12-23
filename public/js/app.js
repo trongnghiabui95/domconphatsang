@@ -20,7 +20,7 @@
     get avatar() { return localStorage.getItem('dom.avatar') || '✨'; },
     set avatar(v) { localStorage.setItem('dom.avatar', v); },
   };
-  const AVATARS = ['✨', '🐐', '🐉', '🧧', '🌸', '🏮', '🎆', '🐱', '🐟', '🍊', '🎋', '🎤'];
+  const AVATARS = ['✨', '🎅', '🎄', '⛄', '🦌', '🐐', '🐉', '🧧', '🌸', '🏮', '🎆', '🐱', '🐟', '🍊', '🎋', '🎤'];
   const STICKERS = {
     sang: 'SÁNG QUÁ ✨', bzz: 'LẬP LÒE 💡', tatden: 'TẮT ĐÈN 😭', lixi: 'LÌ XÌ ĐÂU 🧧',
     ganh: 'GÁNH TEAM 💪', chay: 'CHẠY ĐI CHỜ CHI 🏃', hoa: 'HÒA CẢ LÀNG 🤝', non: 'NON QUÁ 🐣',
@@ -41,7 +41,7 @@
     setTimeout(close, 6000);
     document.body.appendChild(el);
   }
-  const REACTS = ['🧧', '🌸', '🎆', '🔥', '😂', '👏', '✨', '🐉'];
+  const REACTS = ['🎄', '🎅', '❄️', '🎁', '🧧', '🌸', '🎆', '🔥', '😂', '👏', '✨', '🐉'];
   const GAME_DESC = {
     caro: 'Xếp đủ 5 quân liền nhau',
     cotuong: 'Sở hà Hán giới, có máy đấu cùng',
@@ -222,7 +222,7 @@
   $('#shareBtn').onclick = async () => {
     const url = `${location.origin}${location.pathname}?room=${state.code}`;
     try {
-      if (navigator.share) await navigator.share({ title: 'Vào chơi Tết với mình!', text: `Phòng ${state.code} · Đóm Con Phát Sáng`, url });
+      if (navigator.share) await navigator.share({ title: window.Theme.isNoel() ? 'Vào chơi Noel với mình!' : 'Vào chơi Tết với mình!', text: `Phòng ${state.code} · Đóm Con Phát Sáng`, url });
       else { await navigator.clipboard.writeText(url); toast('Đã chép đường dẫn mời bạn!', true); }
     } catch (_) { /* người dùng hủy */ }
   };
@@ -249,7 +249,7 @@
     if (ctx.isHost && idle) html += `<button class="btn gold" data-start>${g.phase === 'ended' ? 'Ván mới' : 'Bắt đầu'}</button>`;
     if (ctx.isHost && idle && state.meta.bots && state.members.filter((m) => m.seat).length < state.meta.maxPlayers) html += '<button class="btn ghost small" data-bot>+ Thêm Đóm máy</button>';
     if (idle && me) html += `<button class="btn ghost small" data-seat>${me.seat ? 'Đứng dậy xem' : 'Ngồi vào bàn'}</button>`;
-    if (me && me.coins < 100) html += '<button class="btn red small" data-refill>Xin lì xì 🧧</button>';
+    if (me && me.coins < 100) html += '<button class="btn red small" data-refill><span class="only-tet">Xin lì xì 🧧</span><span class="only-noel">Xin quà Noel 🎁</span></button>';
     $('#controls').innerHTML = html;
   }
   $('#controls').onclick = (e) => {
@@ -415,7 +415,7 @@
       const mine = g.results && g.results[store.pid];
       const net = typeof mine === 'number' ? mine : mine && mine.net;
       setTimeout(() => {
-        if (won) { window.burst('🎆'); popup('win', net); snd('win'); window.Mascot && window.Mascot.say('win'); }
+        if (won) { window.burst(window.Theme.isNoel() ? '🎄' : '🎆'); popup('win', net); snd('win'); window.Mascot && window.Mascot.say('win'); }
         else if (inGame && !(net === 0) && !isDraw) { popup('lose', net); snd('lose'); window.Mascot && window.Mascot.say('lose'); }
       }, wait);
     }

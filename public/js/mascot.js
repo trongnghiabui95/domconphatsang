@@ -25,10 +25,27 @@
       'Bạc phận quá trời ơi 😭', 'Sóng gió cuộc đời, chỉ là ván bài thôi 🌊', 'Hồng nhan thì bạc phận, kệ, ván sau gỡ!',
     ],
   };
+  // Mùa Noel nói câu Noel, trộn với vài câu quanh năm.
+  const NOEL = {
+    idle: [
+      'Giáng Sinh an lành nha cả nhà 🎄', 'Đóm xin làm đèn trên cây thông 💡', 'Ông già Noel kẹt xe rồi, chơi ván đã 🎅',
+      'Treo tất chưa? Treo rồi thì vô bàn! 🧦', 'Mũi tuần lộc đỏ, đuôi Đóm sáng, đủ bộ 🦌', 'Lạnh vậy phải ngồi sát vô bàn chơi nè ❄️',
+      'Ai chơi caro hông, Đóm chấp 2 nước 💡', 'Nhìn lên bầu trời đi, có tinh tú mang tên J97 đó ⭐',
+    ],
+    win: [
+      'Quà Noel về túi rồi 🎁', 'Sáng hơn ngôi sao trên cây thông ⭐', 'Đom Đóm lên đèn rồi! 💡', 'Ông già Noel cũng phải nể 🎅',
+      'Đỉnh nóc kịch trần! 🎆', 'Năm nay chắc ngoan lắm nên thắng 😇',
+    ],
+    lose: [
+      'Đom Đóm tắt đèn rồi 😭', 'Thua ván này, còn quà Noel an ủi 🎁', 'Lạnh quá, tay run nên thua thôi 🥶', 'Ván sau gỡ, đêm Noel còn dài!',
+      'Tuần lộc chở xu đi mất rồi 🦌', 'Không sao, Đóm vẫn soi đường cho 💡',
+    ],
+  };
   let timer;
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   function say(kind = 'idle') {
-    bubble.textContent = pick(LINES[kind] || LINES.idle);
+    const set = window.Theme.isNoel() ? { ...LINES, ...NOEL } : LINES;
+    bubble.textContent = pick(set[kind] || set.idle);
     el.classList.remove('jump', 'sad');
     void el.offsetWidth;
     el.classList.add('talk', kind === 'win' ? 'jump' : kind === 'lose' ? 'sad' : 'x');

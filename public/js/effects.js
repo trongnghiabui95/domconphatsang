@@ -1,9 +1,9 @@
-// Hiệu ứng nền: đom đóm bay lượn + hoa mai, hoa đào rơi.
+// Hiệu ứng nền: đom đóm bay lượn + hoa mai, hoa đào rơi (Tết) hoặc tuyết rơi (Noel).
 (function () {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cv = document.getElementById('fireflies');
   const ctx = cv.getContext('2d');
-  let W = 0, H = 0, flies = [];
+  let W = 0, H = 0, flies = [], snow = [];
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth; H = window.innerHeight;
@@ -14,6 +14,19 @@
       s: 0.2 + Math.random() * 0.5, r: 1.2 + Math.random() * 2.2, p: Math.random() * Math.PI * 2,
       hue: Math.random() < 0.8 ? '232,255,107' : '255,204,77',
     }));
+    snow = Array.from({ length: Math.round(Math.min(130, (W * H) / 9000)) }, () => ({
+      x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 2.4, p: Math.random() * Math.PI * 2,
+    }));
+  }
+  function drawSnow(t) {
+    ctx.fillStyle = 'rgba(255,255,255,.8)';
+    ctx.beginPath();
+    for (const s of snow) {
+      s.y += 0.25 + s.r * 0.35; s.x += Math.sin(t / 1600 + s.p) * 0.4;
+      if (s.y > H + 5) { s.y = -5; s.x = Math.random() * W; }
+      ctx.moveTo(s.x + s.r, s.y); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    }
+    ctx.fill();
   }
   function tick(t) {
     ctx.clearRect(0, 0, W, H);
@@ -30,15 +43,17 @@
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 7, 0, Math.PI * 2); ctx.fill();
     }
+    if (window.Theme.isNoel()) drawSnow(t);
     if (!reduce) requestAnimationFrame(tick);
   }
   window.addEventListener('resize', resize);
   resize();
   requestAnimationFrame(tick);
+  if (reduce) window.addEventListener('themechange', () => requestAnimationFrame(tick));
 
   const box = document.getElementById('petals');
   function petal() {
-    if (document.hidden || box.childElementCount > 18) return;
+    if (window.Theme.isNoel() || document.hidden || box.childElementCount > 18) return;
     const el = document.createElement('div');
     el.className = 'petal' + (Math.random() < 0.4 ? ' dao' : '');
     el.style.left = Math.random() * 100 + 'vw';

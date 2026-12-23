@@ -1,5 +1,7 @@
 # ✨ Đóm Con Phát Sáng · Sân chơi Tết của Đom Đóm
 
+> 🎄 Tháng 12 trang tự khoác giao diện và nhạc Noel, sang tháng 1 tự về giao diện Tết. Nút 🎄/🧧 ở góc trên đổi qua lại bất cứ lúc nào (`public/js/theme.js`, `public/css/noel.css`, `public/js/noelsongs.js`).
+
 Trang web chơi game ngày Tết nhiều người, giao diện đêm đom đóm lấp lánh, đèn lồng, hoa mai hoa đào. Tạo phòng, gửi mã 4 số (hoặc đường dẫn mời) cho bạn bè rồi chơi ngay trên điện thoại hay máy tính.
 
 | Trò | Số người | Ghi chú |
