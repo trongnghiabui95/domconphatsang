@@ -19,6 +19,8 @@ Trang web chơi game ngày Tết nhiều người, giao diện đêm đom đóm 
 | 🎲 Cờ Tỷ Phú (Đóm Du Xuân) | 2–4 | Đổ 2 xúc xắc đi vòng 20 ô địa danh Việt Nam, mua đất du lịch, người khác ghé phải trả tiền (đủ cặp cùng màu x2), ô Bao Lì Xì rút thẻ may rủi, Kẹt xe nghỉ lượt, Chợ Hoa hốt hũ. Chơi 10 vòng, ai giàu nhất ăn hũ. |
 | 🐍 Rắn Đóm | 1–10 | Rắn bò thời gian thực: gắn ảnh mặt mình lên đầu rắn, ăn đốm sáng cho dài, đâm vào thân rắn khác là tắt đèn. Ván 3 phút, vào giữa chừng được, thiếu người có rắn hoang. |
 | 🔫 Đấu Súng Đóm | 1–10 | Bắn súng đối kháng nhìn từ trên xuống, thời gian thực: loạn đấu hoặc chia 2 đội, 5 loại súng, hộp máu, gắn ảnh mặt. Ván 3 phút, vào giữa chừng được, thiếu người có máy. |
+| 🥊 Húc Đóm | 1–10 | Sân tròn co giãn, lấy đà húc người khác văng ra ngoài; đồ biến khổng lồ, húc cực mạnh, đóng băng. Ván 2 phút. |
+| 💣 Đặt Bom Đóm | 1–8 | Mê cung thùng gỗ: đặt bom phá thùng, nhặt đồ, bẫy nhau. Ván 3 phút. |
 
 Mỗi người vào phòng được lì xì **1.000 xu** để chơi; hết xu thì bấm "Xin lì xì". Xu chỉ để vui, không quy đổi thành tiền.
 
@@ -50,7 +52,7 @@ server/
   index.js        Express + Socket.IO: tạo phòng, vào phòng, chat, thả cảm xúc
   rooms.js        Quản lý phòng, ghế ngồi, xu, chủ phòng, Đóm máy
   games/          Luật từng trò (máy chủ giữ toàn bộ luật, client không gian lận được)
-    caro.js  xiangqi.js  baucua.js  xidach.js  tienlen.js  phom.js  loto.js  vongquay.js  doangia.js  tracnghiem.js  duxuan.js  ran.js  sung.js  live.js  quizdata.js  quizbank.js  cards.js
+    caro.js  xiangqi.js  baucua.js  xidach.js  tienlen.js  phom.js  loto.js  vongquay.js  doangia.js  tracnghiem.js  duxuan.js  ran.js  sung.js  huc.js  bom.js  brawl.js  live.js  quizdata.js  quizbank.js  cards.js
 public/
   index.html  css/style.css
   js/effects.js   Đom đóm bay, hoa rơi, pháo hoa
@@ -60,11 +62,14 @@ public/
   js/faces.js     Chọn, cắt và gửi ảnh mặt (dùng chung cho các trò thời gian thực)
   js/sung-core.js Bản đồ, súng, di chuyển của Đấu Súng, máy chủ và trình duyệt dùng chung
   js/games6.js    Giao diện Đấu Súng Đóm
+  js/live-kit.js  Khung giao diện chung cho Húc Đóm, Đặt Bom Đóm
+  js/huc-core.js, js/games7.js  Vật lý và giao diện Húc Đóm
+  js/bom-core.js, js/games8.js  Bản đồ và giao diện Đặt Bom Đóm
   js/app.js       Sảnh, phòng, kết nối
 test/             node --test
 ```
 
-Trò thời gian thực thì kế thừa `LiveGame` trong `server/games/live.js` (nhịp 20 lần/giây, tiền vào cửa, ảnh mặt), xem `ran.js` và `sung.js`.
+Trò thời gian thực thì kế thừa `LiveGame` trong `server/games/live.js` (nhịp 20 lần/giây, tiền vào cửa, ảnh mặt), xem `ran.js` và `sung.js`. Trò hỗn chiến đơn giản thì kế thừa `Brawl` (`brawl.js`) và dùng `LiveKit` ở trình duyệt, xem `huc.js`.
 
 Thêm trò mới: viết một class trong `server/games/` có `static meta`, `start()`, `handle(pid, action)`, `view(pid)` (và `botAction(pid)` nếu có máy chơi), đăng ký trong `server/rooms.js`, rồi thêm hàm vẽ trong `public/js/games.js`.
 

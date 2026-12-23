@@ -56,6 +56,8 @@
     duxuan: 'Bản Đóm Du Xuân: đổ xúc xắc, mua đất, thu tiền ghé chơi',
     ran: 'Gắn mặt mình lên đầu rắn, ăn đốm sáng, giành hũ',
     sung: 'Chạy, né, nhặt súng, đấu tay đôi hoặc chia đội',
+    huc: 'Lấy đà húc nhau văng khỏi sân, sân co dần',
+    bom: 'Đặt bom phá thùng, nhặt đồ, bẫy nhau trong mê cung',
   };
 
   const socket = io({ auth: { key: store.key } });
@@ -114,8 +116,10 @@
     duxuan: '<div class="mini-dx"><span class="a">🏔️</span><span class="b">🏮</span><span class="c">🏝️</span><b>⚄⚂</b></div>',
     ran: '<div class="mini-ran"><i></i><i></i><i></i><i></i><i></i><b>😎</b></div>',
     sung: '<div class="mini-sung"><b>😎</b><i></i><i></i><i></i><b>🤠</b></div>',
+    huc: '<div class="mini-huc"><b>😤</b><i>💥</i><b>😵</b></div>',
+    bom: '<div class="mini-bom"><i>🔥</i><b>💣</b><i>🔥</i></div>',
   };
-  const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người', tracnghiem: '1–10 người', duxuan: '2–4 người', ran: '1–10 người', sung: '1–10 người' };
+  const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người', tracnghiem: '1–10 người', duxuan: '2–4 người', ran: '1–10 người', sung: '1–10 người', huc: '1–10 người', bom: '1–8 người' };
   let allRooms = [];
   let lobbyGame = null;
   const show = (id) => ['#home', '#lobby', '#room'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
@@ -390,7 +394,7 @@
   const shownCoins = (m) => (local.coinHold && Date.now() < local.coinHold.until && m.id in local.coinHold.map ? local.coinHold.map[m.id] : m.coins);
 
   socket.on('state', (s) => {
-    if (s.rid) store.rid = s.rid;
+    if (s.rid) store.rid = `${s.code}:${s.rid}`; // nhớ kèm mã phòng, để mở link mời phòng khác không bị nhầm
     sounds(state, s);
     const prevState = state;
     const prevPhase = lastPhase;
@@ -446,7 +450,7 @@
     const code = (state && state.code) || new URLSearchParams(location.search).get('room');
     if (code && /^\d{4}$/.test(code)) {
       if (!store.name) { toast('Nhập tên rồi chọn trò để vào bàn nhé!'); return; }
-      socket.emit('join', { code, name: store.name, avatar: store.avatar, rid: (state && state.rid) || store.rid }, (r) => {
+      socket.emit('join', { code, name: store.name, avatar: store.avatar, rid: (state && state.rid) || (store.rid.startsWith(`${code}:`) ? store.rid.slice(code.length + 1) : '') }, (r) => {
         if (!r.ok) { toast(r.error); backHome(); }
       });
     }

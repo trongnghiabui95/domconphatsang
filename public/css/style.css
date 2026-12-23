@@ -1174,3 +1174,12 @@ body.rd-full .mascot, body.rd-full .lantern, body.rd-full #petals { display: non
   .sg-root.steering .rd-tools [data-r=face] { display: none; }
   .sg-root.steering .rd-feed { top: 132px; }
 }
+
+/* ---------------- Húc Đóm, Đặt Bom Đóm (khung chung lk-) ---------------- */
+.gc-huc { --c1: #b3622a; --c2: #4a1c14; }
+.gc-bom { --c1: #35608f; --c2: #141f45; }
+.mini-huc, .mini-bom { display: flex; align-items: center; gap: 4px; line-height: 1; }
+.mini-huc b { font-size: 40px; transform: rotate(14deg); } .mini-huc b:last-child { transform: rotate(24deg) translateY(-6px); }
+.mini-huc i, .mini-bom i { font-style: normal; font-size: 30px; }
+.mini-bom b { font-size: 46px; }
+@media (pointer: coarse) { .lk-root .rd-boost { bottom: 40px; width: 92px; height: 92px; background: rgba(8, 12, 34, .55); } .lk-root .rd-boost:active { background: rgba(232, 255, 107, .6); } }
