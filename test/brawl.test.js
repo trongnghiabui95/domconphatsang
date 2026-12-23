@@ -111,3 +111,13 @@ for (const [id, ticks, lo, hi] of [['huc', 2400, 12, 260], ['bom', 3600, 4, 260]
     assert.ok(g.room.members.reduce((t, m) => t + m.coins, 0) === 2000);
   });
 }
+
+test('húc, bom: snapshot trả lại số thứ tự lệnh mới nhất, số bậy thì bỏ qua', () => {
+  for (const id of ['huc', 'bom']) {
+    const g = begin(id, ['A'], 1), m = g.men[0];
+    assert.deepEqual(g.snapshot().ack, []);
+    g.steer(m.pid, { x: 1, y: 0, b: false, n: 9 });
+    g.steer(m.pid, { x: 1, y: 0, b: false, n: 1.5 });
+    assert.deepEqual(g.snapshot().ack, [[m.i, 9]]);
+  }
+});

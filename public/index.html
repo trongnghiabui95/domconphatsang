@@ -139,9 +139,9 @@
     <!-- Phòng chơi -->
     <section id="room" class="screen hidden">
       <div class="room-bar">
-        <button class="btn ghost small" id="leaveBtn">← Danh sách bàn</button>
-        <div class="room-title"><span id="roomIcon"></span> <b id="roomName"></b> · Phòng <b id="roomCode" class="code"></b></div>
-        <button class="btn ghost small" id="shareBtn">Mời bạn 🔗</button>
+        <button class="btn ghost small" id="leaveBtn" aria-label="Về danh sách bàn">←<span class="lg"> Danh sách bàn</span></button>
+        <div class="room-title"><span id="roomIcon"></span> <b id="roomName"></b> · <span class="lg">Phòng </span><b id="roomCode" class="code"></b></div>
+        <button class="btn ghost small" id="shareBtn">Mời<span class="lg"> bạn</span> 🔗</button>
       </div>
       <div class="room-layout">
         <div class="stage">
@@ -186,12 +186,14 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="js/effects.js"></script>
+  <script src="js/patch.js"></script>
   <script src="js/games.js"></script>
   <script src="js/games2.js"></script>
   <script src="js/games3.js"></script>
   <script src="js/games4.js"></script>
   <script src="js/noelsongs.js"></script>
   <script src="js/faces.js"></script>
+  <script src="js/live-draw.js"></script>
   <script src="js/ran-core.js"></script>
   <script src="js/games5.js"></script>
   <script src="js/sung-core.js"></script>

@@ -4,31 +4,41 @@
   const cv = document.getElementById('fireflies');
   const ctx = cv.getContext('2d');
   let W = 0, H = 0, flies = [], snow = [], checkedAt = -1e9, paused = false;
+  // Quầng sáng vẽ sẵn một lần rồi dán lại, nhẹ hơn nhiều so với tô chuyển màu từng con mỗi khung hình.
+  const glowOf = (rgb) => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), k = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    k.addColorStop(0, `rgba(${rgb},1)`); k.addColorStop(0.12, `rgba(${rgb},.75)`); k.addColorStop(0.35, `rgba(${rgb},.25)`); k.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = k; g.fillRect(0, 0, 64, 64);
+    return c;
+  };
+  const GLOW = [glowOf('232,255,107'), glowOf('255,204,77')];
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth; H = window.innerHeight;
-    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.round(Math.min(70, (W * H) / 22000));
+    cv.width = W; cv.height = H; // đốm mờ không cần nét gấp đôi trên màn hình dày điểm ảnh
+    const n = Math.round(Math.min(50, (W * H) / 24000));
     flies = Array.from({ length: n }, () => ({
       x: Math.random() * W, y: Math.random() * H, a: Math.random() * Math.PI * 2,
       s: 0.2 + Math.random() * 0.5, r: 1.2 + Math.random() * 2.2, p: Math.random() * Math.PI * 2,
-      hue: Math.random() < 0.8 ? '232,255,107' : '255,204,77',
+      img: GLOW[Math.random() < 0.8 ? 0 : 1],
     }));
-    snow = Array.from({ length: Math.round(Math.min(130, (W * H) / 9000)) }, () => ({
+    snow = Array.from({ length: Math.round(Math.min(110, (W * H) / 9000)) }, () => ({
       x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 2.4, p: Math.random() * Math.PI * 2,
     }));
   }
-  function drawSnow(t) {
+  function drawSnow(t, k) {
     ctx.fillStyle = 'rgba(255,255,255,.8)';
     ctx.beginPath();
     for (const s of snow) {
-      s.y += 0.25 + s.r * 0.35; s.x += Math.sin(t / 1600 + s.p) * 0.4;
+      s.y += (0.25 + s.r * 0.35) * k; s.x += Math.sin(t / 1600 + s.p) * 0.4 * k;
       if (s.y > H + 5) { s.y = -5; s.x = Math.random() * W; }
       ctx.moveTo(s.x + s.r, s.y); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
     }
     ctx.fill();
   }
+  let drawnAt = 0;
   function tick(t) {
+    if (!reduce) requestAnimationFrame(tick);
     // Đang chơi trò thời gian thực thì nền đứng yên, nhường máy cho game.
     if (t - checkedAt > 400) {
       checkedAt = t;
@@ -36,23 +46,21 @@
       paused = !!(live && live.getClientRects().length);
       document.body.classList.toggle('live-on', paused);
     }
-    if (paused) { requestAnimationFrame(tick); return; }
+    // Nền trôi chậm nên 30 hình/giây là đủ, phần máy còn lại dành cho bàn chơi.
+    if (paused || (!reduce && t - drawnAt < 30)) return;
+    const k = Math.min(4, (t - drawnAt) / 16.7);
+    drawnAt = t;
     ctx.clearRect(0, 0, W, H);
     for (const f of flies) {
-      f.a += (Math.random() - 0.5) * 0.2;
-      f.x += Math.cos(f.a) * f.s; f.y += Math.sin(f.a) * f.s;
+      f.a += (Math.random() - 0.5) * 0.2 * k;
+      f.x += Math.cos(f.a) * f.s * k; f.y += Math.sin(f.a) * f.s * k;
       if (f.x < -10) f.x = W + 10; if (f.x > W + 10) f.x = -10;
       if (f.y < -10) f.y = H + 10; if (f.y > H + 10) f.y = -10;
-      const glow = 0.35 + 0.65 * Math.abs(Math.sin(t / 900 + f.p));
-      const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 7);
-      g.addColorStop(0, `rgba(${f.hue},${glow})`);
-      g.addColorStop(0.3, `rgba(${f.hue},${glow * 0.35})`);
-      g.addColorStop(1, `rgba(${f.hue},0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 7, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t / 900 + f.p));
+      ctx.drawImage(f.img, f.x - f.r * 7, f.y - f.r * 7, f.r * 14, f.r * 14);
     }
-    if (window.Theme.isNoel()) drawSnow(t);
-    if (!reduce) requestAnimationFrame(tick);
+    ctx.globalAlpha = 1;
+    if (window.Theme.isNoel()) drawSnow(t, k);
   }
   window.addEventListener('resize', resize);
   resize();

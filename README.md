@@ -56,12 +56,14 @@ server/
 public/
   index.html  css/style.css
   js/effects.js   Đom đóm bay, hoa rơi, pháo hoa
-  js/games.js     Giao diện từng trò
+  js/patch.js     Cập nhật khu chơi theo phần thay đổi (không vẽ lại cả bàn), lá bài tự bay sang chỗ mới
+  js/games.js     Giao diện caro, cờ tướng, bầu cua, xì dách, tiến lên (games2, 3, 4: phỏm và lô tô; vòng quay, đoán giá, trắc nghiệm; cờ tỷ phú)
   js/ran-core.js  Công thức di chuyển của rắn, máy chủ và trình duyệt dùng chung
   js/games5.js    Giao diện Rắn Đóm (canvas, lái, gắn ảnh mặt)
   js/faces.js     Chọn, cắt và gửi ảnh mặt (dùng chung cho các trò thời gian thực)
   js/sung-core.js Bản đồ, súng, di chuyển của Đấu Súng, máy chủ và trình duyệt dùng chung
   js/games6.js    Giao diện Đấu Súng Đóm
+  js/live-draw.js Nối chuyển động, dự đoán, hình vẽ sẵn, tự giảm độ nét cho các trò canvas
   js/live-kit.js  Khung giao diện chung cho Húc Đóm, Đặt Bom Đóm
   js/huc-core.js, js/games7.js  Vật lý và giao diện Húc Đóm
   js/bom-core.js, js/games8.js  Bản đồ và giao diện Đặt Bom Đóm
@@ -77,4 +79,4 @@ Thêm trò mới: viết một class trong `server/games/` có `static meta`, `s
 
 ```bash
 npm test
-```
+``` Hàm vẽ gọi `patch(area, html)` thay cho `area.innerHTML = html`; phần tử nào cần giữ nguyên khi đổi chỗ thì gắn `data-key` (quy ước ghi đầu `patch.js`).
