@@ -127,6 +127,7 @@ function createServer() {
       const code = newCode();
       leaveCurrent();
       const room = new Room(code, gameId, pushRoom);
+      room.stream = (ev, data) => io.to(`room:${code}`).emit(ev, data);
       rooms.set(code, room);
       room.join(pid, cleanName(name), String(avatar || '').slice(0, 8));
       enter(room);
@@ -175,6 +176,28 @@ function createServer() {
       if (!allowed.includes(emoji)) throw new Error('Không hỗ trợ');
       io.to(`room:${room.code}`).emit('react', { emoji, name: room.nameOf(pid) });
     }, 'chat'));
+
+    // Rắn Đóm: lái, đồng bộ và ảnh mặt. Không gọi pushRoom vì lệnh tới liên tục.
+    const snakeGame = () => {
+      const room = currentRoom();
+      if (room.gameId !== 'ran') throw new Error('Phòng này không chơi Rắn Đóm');
+      return room.game;
+    };
+    // Lái tối đa 20 lệnh mỗi giây nên có hạn mức riêng, không ăn vào hạn mức lệnh thường.
+    const allowSteer = bucket(25, 50);
+    socket.on('steer', (p, cb) => {
+      if (allowSteer() && p && typeof p === 'object') { try { snakeGame().steer(pid, p.a, p.b); } catch { /* vừa rời phòng */ } }
+      if (typeof cb === 'function') cb({ ok: true });
+    });
+    socket.on('ranSync', handler(() => snakeGame().sync()));
+    let faceAt = 0;
+    socket.on('face', handler(({ data }) => {
+      const game = snakeGame();
+      if (Date.now() - faceAt < 700) throw new Error('Đổi ảnh nhanh quá, chờ chút nhé');
+      faceAt = Date.now();
+      game.setFace(pid, data ?? null);
+      io.to(`room:${socket.data.room}`).emit('face', { pid, data: data ?? null });
+    }));
 
     socket.on('disconnect', () => {
       try { leaveCurrent(true); } catch (e) { console.error('disconnect error', e); }

@@ -10,8 +10,9 @@ const { VongQuay } = require('./games/vongquay');
 const { DoanGia } = require('./games/doangia');
 const { TracNghiem } = require('./games/tracnghiem');
 const { DuXuan } = require('./games/duxuan');
+const { Ran } = require('./games/ran');
 
-const GAMES = { caro: Caro, cotuong: Xiangqi, baucua: BauCua, xidach: XiDach, tienlen: TienLen, phom: Phom, loto: Loto, vongquay: VongQuay, doangia: DoanGia, tracnghiem: TracNghiem, duxuan: DuXuan };
+const GAMES = { caro: Caro, cotuong: Xiangqi, baucua: BauCua, xidach: XiDach, tienlen: TienLen, phom: Phom, loto: Loto, vongquay: VongQuay, doangia: DoanGia, tracnghiem: TracNghiem, duxuan: DuXuan, ran: Ran };
 const START_COINS = 1000;
 const BOT_NAMES = ['Đóm Vàng', 'Đóm Xanh', 'Đóm Nhỏ', 'Đóm Lì Xì', 'Đóm Mai', 'Đóm Đào', 'Đóm Bánh Chưng'];
 const MAX_CHAT = 60;
@@ -32,6 +33,7 @@ class Room {
     this.hostId = null;
     this.chat = [];
     this.onChange = onChange;
+    this.stream = () => {}; // trò thời gian thực phát thẳng cho cả phòng; index.js gắn vào
     this.createdAt = Date.now();
     this.botTimer = null;
     this.rid = Math.random().toString(36).slice(2, 10); // phân biệt phòng mới trùng mã sau khi máy chủ khởi động lại
@@ -287,6 +289,7 @@ class Room {
     if (this.botTimer) clearTimeout(this.botTimer);
     if (this.tickTimer) clearTimeout(this.tickTimer);
     this.botTimer = null; this.tickTimer = null;
+    if (this.game.dispose) this.game.dispose();
   }
 
   summary() {

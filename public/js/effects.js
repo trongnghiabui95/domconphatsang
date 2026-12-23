@@ -29,6 +29,8 @@
     ctx.fill();
   }
   function tick(t) {
+    // Đang chơi Rắn Đóm toàn màn hình thì nghỉ, nhường máy cho game.
+    if (document.body.classList.contains('rd-full')) { requestAnimationFrame(tick); return; }
     ctx.clearRect(0, 0, W, H);
     for (const f of flies) {
       f.a += (Math.random() - 0.5) * 0.2;
