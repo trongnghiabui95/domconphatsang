@@ -1134,6 +1134,7 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
 .rd-note { font-size: 14px; margin: 8px 0; }
 .rd-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 10px; }
 
+body.live-on .lantern, body.live-on .petal, body.live-on .mascot, body.live-on .mascot * { animation-play-state: paused; }
 body.rd-full { overflow: hidden; }
 body.rd-full main { z-index: 60; }
 body.rd-full .rd-root { position: fixed; inset: 0; height: auto; margin: 0; border-radius: 0; z-index: 60; }

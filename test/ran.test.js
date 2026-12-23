@@ -82,6 +82,33 @@ test('rắn: trình duyệt nối lại thân từ gói tin giống hệt máy c
   }
 });
 
+test('rắn: snapshot trả lại số thứ tự lệnh lái, số bậy thì bỏ qua', () => {
+  const g = begin(table(['An']));
+  const s = g.snakes[0];
+  const entry = () => g.snapshot().s.find((x) => x[0] === s.i);
+  assert.equal(entry().length, 6);
+  g.steer(s.pid, { a: 1, b: false, n: 7 });
+  assert.equal(entry()[6], 7);
+  g.steer(s.pid, { a: 2, b: false, n: 'x'.repeat(999) });
+  assert.equal(entry()[6], 7);
+  assert.equal(s.target, 2, 'lệnh lái vẫn nhận');
+});
+
+test('trò thời gian thực: nhịp máy chủ đều, không trôi dần', async () => {
+  const room = table(['An']), late = [];
+  let t0 = null;
+  room.stream = (_e, d) => { const at = performance.now() - d.t * Core.TICK; t0 = Math.min(t0 ?? at, at); late.push(at); };
+  room.start(room.hostId);
+  await new Promise((r) => setTimeout(r, 1500));
+  room.game.dispose();
+  const n = late.length;
+  assert.ok(n >= 25, `chạy đủ nhịp (${n})`);
+  late.sort((a, b) => a - b);
+  assert.ok(late[n >> 1] - t0 < 15, `nhịp giữa lệch ${late[n >> 1] - t0}ms`);
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(late.length, n, 'dừng rồi thì thôi');
+});
+
 test('rắn: hết giờ người dài nhất ăn hũ, tổng xu không đổi, vào trễ vẫn góp xu', () => {
   const room = table(['An', 'Binh']);
   const g = begin(room);

@@ -3,7 +3,7 @@
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cv = document.getElementById('fireflies');
   const ctx = cv.getContext('2d');
-  let W = 0, H = 0, flies = [], snow = [];
+  let W = 0, H = 0, flies = [], snow = [], checkedAt = -1e9, paused = false;
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth; H = window.innerHeight;
@@ -29,8 +29,14 @@
     ctx.fill();
   }
   function tick(t) {
-    // Đang chơi Rắn Đóm toàn màn hình thì nghỉ, nhường máy cho game.
-    if (document.body.classList.contains('rd-full')) { requestAnimationFrame(tick); return; }
+    // Đang chơi trò thời gian thực thì nền đứng yên, nhường máy cho game.
+    if (t - checkedAt > 400) {
+      checkedAt = t;
+      const live = document.querySelector('.rd-live');
+      paused = !!(live && live.getClientRects().length);
+      document.body.classList.toggle('live-on', paused);
+    }
+    if (paused) { requestAnimationFrame(tick); return; }
     ctx.clearRect(0, 0, W, H);
     for (const f of flies) {
       f.a += (Math.random() - 0.5) * 0.2;
@@ -55,7 +61,7 @@
 
   const box = document.getElementById('petals');
   function petal() {
-    if (window.Theme.isNoel() || document.hidden || box.childElementCount > 18) return;
+    if (paused || window.Theme.isNoel() || document.hidden || box.childElementCount > 18) return;
     const el = document.createElement('div');
     el.className = 'petal' + (Math.random() < 0.4 ? ' dao' : '');
     el.style.left = Math.random() * 100 + 'vw';
