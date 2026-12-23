@@ -2,21 +2,20 @@
    cần gạt cảm ứng, camera, bảng điểm, lớp phủ. Mỗi trò đưa vào phần riêng qua spec, xem games7.js và games8.js. */
 (function () {
   const { esc } = window.GameUI;
-  const Faces = window.Faces;
-  const TAU = Math.PI * 2, TICK = 50, DELAY = 2, STICK = 52;
+  const Faces = window.Faces, D = window.LiveDraw;
+  const TAU = Math.PI * 2, TICK = 50, STICK = 52;
   const HUES = [68, 350, 195, 28, 285, 145, 325, 45, 220, 170];
   const isTouch = window.matchMedia('(pointer: coarse)').matches;
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = D.reduce;
   const snd = (n) => window.Sound && window.Sound.play(n);
   const hue = (m) => HUES[m.i % HUES.length];
-  const FONT = '"Be Vietnam Pro", system-ui, sans-serif';
 
   function make(spec) {
     let W = null, ctx = null, wired = false, root = null, cv = null, g2 = null, raf = 0, lastNow = 0;
     const input = { keys: {}, stick: null, tap: false, sent: null, sentAt: 0, log: [] };
 
     const newWorld = (code) => ({
-      code, phase: null, synced: false, syncing: false, t: 0, base: 0, left: 0, rtt: 100,
+      code, phase: null, synced: false, syncing: false, t: 0, base: 0, left: 0, ...D.clocks(), rttNew: 100, dpr: 1,
       men: new Map(), faces: new Map(), fx: [], feed: [], cam: { x: 0, y: 0 }, err: { x: 0, y: 0 }, shake: 0,
       killer: null, diedAt: 0, boardAt: 0, streak: 0, streakAt: 0, note: null, readyAt: 0,
     });
@@ -24,7 +23,7 @@
 
     // Công cụ đưa cho phần riêng của từng trò.
     const kit = {
-      esc, hue, snd, reduce, isTouch, TAU, HUES, FONT,
+      esc, hue, snd, reduce, isTouch, TAU, HUES,
       get W() { return W; }, get g() { return g2; }, get ctx() { return ctx; }, mine,
       near: (x, y) => Math.abs(x - W.cam.x) < 650 && Math.abs(y - W.cam.y) < 560,
       shake: (v) => { if (!reduce) W.shake = Math.max(W.shake, v); },
@@ -35,7 +34,8 @@
       },
       ring: (x, y, r, h, life = 450) => W.fx.push({ k: 'ring', x, y, r, h, at: performance.now(), life }),
       text: (x, y, v, h = 60) => W.fx.push({ k: 'text', x, y, v, h, at: performance.now(), life: 900 }),
-      man: drawMan, emoji,
+      man: drawMan, emoji: (e, x, y, size) => D.emoji(g2, e, x, y, size), light: (x, y, r, h, a) => D.light(g2, x, y, r, h, a), shadow: (x, y, rx, ry) => D.shadow(g2, x, y, rx, ry),
+      get art() { return D.artScale(W.zoom || 1, W.dpr); }, // độ nét cho ảnh sân vẽ sẵn
     };
 
     function sync() {
@@ -51,6 +51,7 @@
         W.t = r.t; W.left = r.l; W.base = performance.now() - r.t * TICK;
         W.men = new Map(r.men.map((m) => { const o = { ...m, hist: [[r.t, m.x, m.y]] }; if (m.row) spec.read(o, m.row); return [m.i, o]; }));
         spec.sync(kit, r);
+        W.play = W.ct = null;
         W.synced = true;
         input.log = []; input.sent = null;
         drawOverlay(); drawBoard();
@@ -60,10 +61,10 @@
     function onSnap(s) {
       if (!W || !W.synced || s.t <= W.t) return;
       if (s.t !== W.t + 1) { W.synced = false; return sync(); }
-      const now = performance.now(), me = mine(), before = me && me.alive ? predict(me, now) : null;
+      const now = performance.now(), me = mine(), before = me && me.alive ? predict(me) : null;
       W.t = s.t; W.left = s.l;
-      const off = now - s.t * TICK;
-      W.base += (off - W.base) * (off < W.base ? 0.25 : 0.04);
+      D.onSnap(W, s.t, now);
+      W.rtt = W.rttNew; // chỉ đổi ở đây để độ lệch được bù êm ở cuối hàm
       for (const d of s.fresh || []) if (!W.men.has(d.i)) W.men.set(d.i, { ...d, kills: 0, deaths: 0, alive: false, hist: [] });
       for (const [i, x, y] of s.born || []) {
         const m = W.men.get(i);
@@ -79,11 +80,12 @@
         m.hist.push([s.t, x, y]);
         if (m.hist.length > 14) m.hist.shift();
       }
+      for (const [i, n] of s.ack || []) { const m = W.men.get(i); if (m) m.ack = n; }
       spec.snap(kit, s, now, me);
       for (const [i, by] of s.dead || []) died(W.men.get(i), W.men.get(by), now);
       // Dự đoán của mình lệch với máy chủ thì trôi về từ từ, không giật.
       if (before && me.alive) {
-        const p = predict(me, now);
+        const p = predict(me);
         W.err.x += before.x - p.x; W.err.y += before.y - p.y;
         if (Math.hypot(W.err.x, W.err.y) > 140) W.err = { x: 0, y: 0 };
       }
@@ -180,40 +182,22 @@
       input.sent = cmd; input.sentAt = now;
       let act = false;
       if (cmd.b && now >= W.readyAt && spec.act) { act = spec.act(kit, mine(), now) !== false; }
-      input.log.push({ at: now, x: cmd.x, y: cmd.y, act });
-      if (input.log.length > 40) input.log.shift();
+      cmd.n = D.command(W, input, { x: cmd.x, y: cmd.y, act });
       const w = W;
-      ctx.socket.emit('steer', cmd, () => { w.rtt += (performance.now() - now - w.rtt) * 0.15; });
+      ctx.socket.emit('steer', cmd, () => { w.rttNew += (performance.now() - now - w.rttNew) * 0.15; });
     }
 
-    // Mình: từ trạng thái máy chủ gửi, chạy tiếp các lệnh chưa kịp phản hồi.
-    function predict(m, now) {
-      const ahead = Math.min(300, W.rtt + Math.max(0, now - (W.base + W.t * TICK)));
-      const p = spec.copy(m);
-      let t = now - ahead, last = null;
-      for (const c of input.log) if (c.at <= t) last = c;
-      for (let left = ahead; left > 0; left -= TICK) {
-        for (const c of input.log) if (c.at > t - TICK && c.at <= t && c !== last && (!last || c.at > last.at)) { last = c; if (c.act && spec.predictAct) spec.predictAct(p, c); }
-        spec.step(kit, p, last ? last.x : 0, last ? last.y : 0, Math.min(1, left / TICK));
-        t += TICK;
-      }
-      return p;
-    }
-    function posOf(m, now) {
-      if (m.pid === ctx.me) { const p = predict(m, now); return [p.x + W.err.x, p.y + W.err.y]; }
-      const t = (now - W.base) / TICK - DELAY, h = m.hist;
-      if (!h.length) return [m.x, m.y];
-      let k = h.length - 1;
-      while (k > 0 && h[k][0] > t) k--;
-      const p = h[k], q = h[k + 1];
-      if (!q) return [p[1], p[2]];
-      const f = Math.max(0, Math.min(1, (t - p[0]) / (q[0] - p[0])));
-      return [p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f];
+    const predict = (m) => D.replay(W, input, spec.copy(m), m.ack, (p, c, part, fresh) => {
+      if (spec.predictAct) for (const f of fresh) if (f.act) spec.predictAct(p, f);
+      spec.step(kit, p, c ? c.x : 0, c ? c.y : 0, part);
+    });
+    function posOf(m) {
+      if (m.pid !== ctx.me) return D.sample(m, W.play);
+      const p = predict(m);
+      return [p.x + W.err.x, p.y + W.err.y];
     }
 
     /* ----- Vẽ ----- */
-    function emoji(e, x, y, size) { g2.font = `${size}px serif`; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillStyle = '#fff'; g2.fillText(e, x, y + size * 0.06); }
-
     // Nhân vật tròn có hai chân lon ton. o: {r, alpha, tint, squash, flip}
     function drawMan(m, x, y, now, o = {}) {
       const r = o.r || 26, h = hue(m), me = m.pid === ctx.me;
@@ -221,17 +205,25 @@
       const mv = m.last ? Math.hypot(x - m.last[0], y - m.last[1]) : 0;
       if (m.last && Math.abs(x - m.last[0]) > 0.3) m.look = Math.sign(x - m.last[0]);
       m.walk = (m.walk || 0) + Math.min(8, mv) * 0.06; m.last = [x, y];
-      const hop = Math.abs(Math.sin(m.walk)) * r * 0.16;
-      g2.save(); g2.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
-      g2.fillStyle = 'rgba(0,0,0,.32)'; g2.beginPath(); g2.ellipse(x, y + r * 0.95, r * 0.95, r * 0.35, 0, 0, TAU); g2.fill();
-      if (me && !o.plain) { g2.strokeStyle = 'rgba(232,255,107,.85)'; g2.lineWidth = 3; g2.beginPath(); g2.ellipse(x, y + r * 0.95, r * 1.2, r * 0.5, 0, 0, TAU); g2.stroke(); }
-      g2.translate(x, y - hop); if (o.spin) g2.rotate(o.spin);
-      g2.fillStyle = `hsl(${h} 70% 32%)`;
-      for (const s of [-1, 1]) { g2.beginPath(); g2.ellipse(s * r * 0.42, r * 0.92 + hop + s * Math.sin(m.walk) * r * 0.14, r * 0.3, r * 0.2, 0, 0, TAU); g2.fill(); }
-      g2.fillStyle = `hsl(${h} 85% 58%)`; g2.strokeStyle = `hsl(${h} 80% 28%)`; g2.lineWidth = 2.5;
-      g2.beginPath(); g2.arc(0, 0, r, 0, TAU); g2.fill(); g2.stroke();
+      const hop = Math.abs(Math.sin(m.walk)) * r * 0.18, a = o.alpha === undefined ? 1 : o.alpha;
+      // Chạy thì người hơi nghiêng theo hướng đi, chạm đất thì bẹp nhẹ.
+      m.lean = (m.lean || 0) + ((mv > 0.4 ? (m.look || 1) * 0.1 : 0) - (m.lean || 0)) * 0.15;
+      const sq = o.spin ? 0 : (1 - Math.abs(Math.sin(m.walk))) * Math.min(1, mv / 2) * 0.06;
+      g2.save();
+      if (me && !o.plain) D.light(g2, x, y + r * 0.5, r * 2.5, 68, 0.3 * a);
+      g2.globalAlpha = a;
+      D.shadow(g2, x, y + r * 0.98, r * (1.35 - hop / r), r * 0.5);
+      if (me && !o.plain) { g2.strokeStyle = 'rgba(232,255,107,.9)'; g2.lineWidth = 3; g2.beginPath(); g2.ellipse(x, y + r * 0.95, r * 1.25, r * 0.5, 0, 0, TAU); g2.stroke(); }
+      g2.translate(x, y - hop); g2.rotate(o.spin || m.lean);
+      for (const s of [-1, 1]) {
+        const fx = s * r * 0.42, fy = r * 0.92 + hop + s * Math.sin(m.walk) * r * 0.16;
+        g2.fillStyle = `hsl(${h} 75% 20%)`; g2.beginPath(); g2.ellipse(fx, fy, r * 0.33, r * 0.23, 0, 0, TAU); g2.fill();
+        g2.fillStyle = `hsl(${h} 72% 42%)`; g2.beginPath(); g2.ellipse(fx, fy - r * 0.04, r * 0.26, r * 0.15, 0, 0, TAU); g2.fill();
+      }
+      g2.scale(1 + sq, 1 - sq);
+      D.drawBall(g2, 0, 0, r, h);
       if (face && face.round) { const q = r * 0.88; g2.drawImage(face.round, -q, -q, q * 2, q * 2); }
-      else if (member) emoji(member.avatar || '✨', 0, 0, r * 1.25);
+      else if (member) D.emoji(g2, member.avatar || '✨', 0, 0, r * 1.25);
       else {
         const l = (m.look || 1) * r * 0.14;
         for (const s of [-1, 1]) {
@@ -246,8 +238,7 @@
 
     function drawName(m, x, y, z, up) {
       if (m.pid === ctx.me) return;
-      g2.font = `700 ${12 / z}px ${FONT}`; g2.textAlign = 'center'; g2.textBaseline = 'bottom'; g2.lineJoin = 'round'; g2.lineWidth = 3 / z;
-      g2.strokeStyle = 'rgba(5,8,22,.85)'; g2.strokeText(m.name, x, y - up); g2.fillStyle = `hsl(${hue(m)} 90% 80%)`; g2.fillText(m.name, x, y - up);
+      D.text(g2, m.name, x, y - up + 4 / z, 12, `hsl(${hue(m)} 90% 80%)`, z, W.dpr);
     }
 
     function drawFx(now, z) {
@@ -255,28 +246,31 @@
       for (const f of W.fx) {
         const t = Math.max(0, (now - f.at) / f.life);
         g2.globalAlpha = 1 - t;
-        if (f.k === 'dot') { const d = (f.v * f.life * t * (2 - t)) / 2000; g2.fillStyle = `hsl(${f.h} 100% 72%)`; g2.beginPath(); g2.arc(f.x + Math.cos(f.a) * d, f.y + Math.sin(f.a) * d, 4 * (1 - t) + 1, 0, TAU); g2.fill(); }
-        else if (f.k === 'text') { g2.font = `800 ${18 / z}px ${FONT}`; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.lineWidth = 4 / z; g2.lineJoin = 'round'; g2.strokeStyle = '#1b1020'; g2.strokeText(f.v, f.x, f.y - 30 - t * 30); g2.fillStyle = `hsl(${f.h} 100% 75%)`; g2.fillText(f.v, f.x, f.y - 30 - t * 30); }
+        if (f.k === 'dot') { const d = (f.v * f.life * t * (2 - t)) / 2000; D.light(g2, f.x + Math.cos(f.a) * d, f.y + Math.sin(f.a) * d, 14 * (1 - t) + 2, f.h, 1 - t * t); }
+        else if (f.k === 'text') { g2.globalAlpha = 1 - t * t * t; D.text(g2, f.v, f.x, f.y - 18 - t * 34, 19, `hsl(${f.h} 100% 75%)`, z, W.dpr, t < 0.12 ? 0.5 + t * 5 : t < 0.2 ? 1.1 - (t - 0.12) : 1); }
         else if (f.k === 'fall') { g2.globalAlpha = 1 - t * t; drawMan(f.m, f.x + f.vx * t, f.y + f.vy * t, now, { r: f.r * (1 - t * 0.85), spin: t * 9, plain: true, alpha: 1 - t * t }); }
         else { g2.strokeStyle = `hsl(${f.h} 100% 75%)`; g2.lineWidth = 9 * (1 - t) + 1; g2.beginPath(); g2.arc(f.x, f.y, f.r * Math.sqrt(t), 0, TAU); g2.stroke(); }
       }
       g2.globalAlpha = 1;
     }
 
-    function frame() {
+    // Dùng mốc giờ của khung hình (ts) chứ không phải lúc hàm chạy, để bước đi đều theo màn hình.
+    function frame(ts) {
       raf = 0;
       if (!W || !root || !root.isConnected || !root.getClientRects().length) { stop(); return; }
       raf = requestAnimationFrame(frame);
-      const now = performance.now(), dt = Math.min(0.1, (now - lastNow) / 1000);
+      const now = ts, dt = Math.min(0.1, Math.max(0, (now - lastNow) / 1000));
+      if (W.phase === 'playing') D.tune(now - lastNow);
       lastNow = now;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2), w = root.clientWidth, h = root.clientHeight;
-      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-      g2.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g2.fillStyle = '#070b20'; g2.fillRect(0, 0, w, h);
+      const [w, h, dpr] = D.fit(cv, g2, root);
+      W.dpr = dpr;
       const z = Math.sqrt((w * h) / (spec.area[0] * spec.area[1]));
+      W.zoom = z;
+      D.outside(g2, w, h, W.cam, z, D.isNoel(), W.phase === 'playing' && W.synced ? spec.covers((now - W.base) / TICK) : null);
       if (W.phase === 'playing' && W.synced) {
         W.err.x *= Math.exp(-dt * 9); W.err.y *= Math.exp(-dt * 9);
-        for (const m of W.men.values()) m.pos = m.alive ? posOf(m, now) : null;
+        D.runClocks(W, now, dt);
+        for (const m of W.men.values()) m.pos = m.alive ? posOf(m) : null;
         sendInput(now);
         drawWorld(w, h, z, now, dt, mine());
         if (now - W.boardAt > 200) { W.boardAt = now; drawBoard(); drawHud(now, mine()); }
@@ -306,10 +300,11 @@
       for (const m of list) drawName(m, m.pos[0], m.pos[1], z, spec.nameUp(m));
       drawFx(now, z);
       g2.restore();
+      D.vignette(g2, w, h);
       if (W.note && now - W.note.at < 1300) {
-        const t = (now - W.note.at) / 1300;
-        g2.globalAlpha = Math.min(1, (1 - t) * 3); g2.font = `800 ${Math.min(30, w / 14)}px ${FONT}`; g2.textAlign = 'center'; g2.textBaseline = 'middle';
-        g2.lineWidth = 5; g2.lineJoin = 'round'; g2.strokeStyle = 'rgba(5,8,22,.85)'; g2.strokeText(W.note.text, w / 2, h * 0.27); g2.fillStyle = '#e8ff6b'; g2.fillText(W.note.text, w / 2, h * 0.27); g2.globalAlpha = 1;
+        const t = Math.max(0, (now - W.note.at) / 1300);
+        const c = D.label(W.note.text, Math.round(Math.min(32, w / 14)), '#e8ff6b', W.dpr, 800), k = t < 0.12 ? 0.6 + (t / 0.12) * 0.5 : t < 0.2 ? 1.1 - ((t - 0.12) / 0.08) * 0.1 : 1;
+        g2.globalAlpha = Math.min(1, (1 - t) * 3); g2.drawImage(c, w / 2 - (c.w * k) / 2, h * 0.27 - (c.h * k) / 2, c.w * k, c.h * k); g2.globalAlpha = 1;
       }
       if (isTouch && me && me.alive) {
         const s = input.stick, x = s ? s.x : 84, y = s ? s.y : h - 104;
@@ -323,9 +318,9 @@
       const sec = Math.max(0, Math.ceil(W.left / 1000)), t = root.querySelector('.rd-time');
       t.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
       t.classList.toggle('hot', sec <= 10);
-      root.querySelector('.rd-feed').innerHTML = W.feed.filter((f) => now - f.at < 5000).map((f) => `<div>${f.html}</div>`).join('');
-      root.querySelector('.rd-score').innerHTML = me ? `Hạ <b>${me.kills}</b> · Bị hạ <b>${me.deaths}</b>` : '';
-      root.querySelector('.sg-gun').innerHTML = me && me.alive ? spec.hud(kit, me, now) : '';
+      D.put(root, '.rd-feed', W.feed.filter((f) => now - f.at < 5000).map((f) => `<div>${f.html}</div>`).join(''));
+      D.put(root, '.rd-score', me ? `Hạ <b>${me.kills}</b> · Bị hạ <b>${me.deaths}</b>` : '');
+      D.put(root, '.sg-gun', me && me.alive ? spec.hud(kit, me, now) : '');
       const cd = root.querySelector('.rd-cd');
       if (cd) cd.textContent = Math.max(1, Math.ceil(2.5 - (now - W.diedAt) / 1000));
     }
@@ -334,7 +329,7 @@
       const row = (m, k) => `<li class="${m === me ? 'me' : ''} ${m.pid ? '' : 'wild'}"><i style="background:hsl(${hue(m)} 85% 60%)"></i><span>${k + 1}. ${esc(m.name)}</span><b>${m.kills}</b></li>`;
       let html = all.slice(0, max).map(row).join('');
       if (me && all.indexOf(me) >= max) html += row(me, all.indexOf(me));
-      root.querySelector('.rd-rank').innerHTML = html;
+      D.put(root, '.rd-rank', html);
     }
     const faceTag = (m) => {
       const f = m.pid && W.faces.get(m.pid), o = m.pid && ctx.member(m.pid);
@@ -410,7 +405,7 @@
       if (g.phase === 'playing') {
         if (was !== 'playing') {
           letGo();
-          Object.assign(W, { synced: false, feed: [], fx: [], killer: null, note: null, streak: 0, cam: { x: 0, y: 0 } });
+          Object.assign(W, { synced: false, feed: [], fx: [], killer: null, play: null, ct: null, note: null, streak: 0, cam: { x: 0, y: 0 } });
           if (document.activeElement) document.activeElement.blur();
           if (isTouch && g.players.includes(c.me)) setFull(true);
         }

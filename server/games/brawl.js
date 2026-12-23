@@ -42,13 +42,14 @@ class Brawl extends LiveGame {
     this.ev.born.push([m.i, r1(m.x), r1(m.y)]);
   }
 
-  steer(pid, { b, x, y }) {
+  steer(pid, { b, x, y, n }) {
     if (this.phase !== 'playing' || ![x, y].every((v) => typeof v === 'number' && Number.isFinite(v))) return;
     const m = this.men.find((o) => o.pid === pid);
     if (!m || !m.alive || this.isAuto(pid)) return;
     const d = Math.max(1, Math.hypot(x, y));
     m.mx = x / d; m.my = y / d;
     if (b) m.trig = true;
+    if (Number.isSafeInteger(n)) m.ack = n; // lệnh mới nhất đã nhận, để trình duyệt biết phải dự đoán tiếp từ đâu
   }
 
   // Trả về những ai còn sống, và cho người hết giờ chờ vào lại.
@@ -67,7 +68,7 @@ class Brawl extends LiveGame {
 
   describe(m) { return { i: m.i, pid: m.pid, name: m.name }; }
   snapshot() {
-    const out = { t: this.tickNo, l: this.timeLeft(), p: this.men.filter((m) => m.alive).map((m) => [m.i, r1(m.x), r1(m.y), ...this.row(m)]) };
+    const out = { t: this.tickNo, l: this.timeLeft(), p: this.men.filter((m) => m.alive).map((m) => [m.i, r1(m.x), r1(m.y), ...this.row(m)]), ack: this.men.filter((m) => m.alive && m.ack).map((m) => [m.i, m.ack]) };
     for (const k of Object.keys(this.ev)) if (this.ev[k].length) out[k] = this.ev[k];
     return out;
   }

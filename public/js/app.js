@@ -1,6 +1,7 @@
 (function () {
   const { esc } = window.GameUI;
   const $ = (s) => document.querySelector(s);
+  const patch = window.patch;
   let myPid = null; // máy chủ báo về sau khi kết nối (băm từ mã bí mật)
   const store = {
     // Mã bí mật của trình duyệt này: giữ chỗ và xu khi tải lại trang. Không gửi cho ai khác.
@@ -126,16 +127,16 @@
   const roomsOf = (gid) => allRooms.filter((r) => r.gameId === gid).sort((x, y) => x.createdAt - y.createdAt);
 
   function drawGames() {
-    $('#gameGrid').innerHTML = games.map((g) => {
+    patch($('#gameGrid'), games.map((g) => {
       const rs = roomsOf(g.id);
       const people = rs.reduce((t, r) => t + r.players + r.watchers, 0);
       return `
-      <button class="game-card gc-${g.id}" data-game="${g.id}">
+      <button data-key="${g.id}" class="game-card gc-${g.id}" data-game="${g.id}">
         <div class="art">${GAME_ART[g.id] || g.icon}</div>
         <div class="body"><b>${esc(g.name)}</b><small>${GAME_DESC[g.id] || ''}</small>
           <div class="foot2"><span class="pill ${rs.length ? 'live-pill' : ''}">${rs.length ? `● ${rs.length} bàn · ${people} người` : `👥 ${PLAYERS[g.id] || ''}`}</span><span class="go">Xem bàn →</span></div></div>
       </button>`;
-    }).join('');
+    }).join(''));
   }
   socket.on('games', (list) => { games = list; drawGames(); });
   $('#sky').onclick = () => {
@@ -165,8 +166,8 @@
     const free = rs.filter((r) => r.canSit).length;
     $('#lobbyStats').textContent = rs.length ? `${rs.length} bàn · ${free} bàn còn ghế trống` : 'Chưa có bàn nào';
     $('#lobbyHint').textContent = rs.length ? 'Chọn một bàn để ngồi chơi, hoặc vào xem người khác chơi.' : 'Mở bàn đầu tiên, người khác vào là thấy bàn của bạn ngay.';
-    $('#tableList').innerHTML = rs.length ? rs.map((r, i) => `
-      <div class="room-item table-item ${r.playing ? 'is-playing' : ''}">
+    patch($('#tableList'), rs.length ? rs.map((r, i) => `
+      <div data-key="${r.code}" class="room-item table-item ${r.playing ? 'is-playing' : ''}">
         <span class="ri">${i + 1}</span>
         <div class="meta">
           <div class="rt"><b>Bàn ${TABLE_NAMES[i % TABLE_NAMES.length]}${i >= TABLE_NAMES.length ? ' ' + (Math.floor(i / TABLE_NAMES.length) + 1) : ''}</b><span class="rstate">${r.playing ? '● Đang chơi' : '○ Đang chờ người'}</span></div>
@@ -177,7 +178,7 @@
           ${r.canSit ? `<button class="btn small" data-join="${r.code}">Ngồi chơi</button>` : ''}
           <button class="btn ghost small" data-watch="${r.code}">Xem 👀</button>
         </div></div>`).join('')
-      : `<button class="empty-table" id="emptyNew"><span>＋</span>Mở bàn ${esc(g.name)} đầu tiên</button>`;
+      : `<button class="empty-table" id="emptyNew"><span>＋</span>Mở bàn ${esc(g.name)} đầu tiên</button>`);
   }
   function createTable() {
     if (!requireName()) return;
@@ -215,6 +216,7 @@
     history.replaceState(null, '', location.pathname);
     show('#home');
     $('#meBox').innerHTML = '';
+    $('#gameArea').innerHTML = '';
   }
   function backToLobby() {
     const gid = state && state.gameId;
@@ -223,6 +225,7 @@
     document.body.classList.remove('in-room');
     window.Sound && window.Sound.setMode('normal');
     $('#meBox').innerHTML = '';
+    $('#gameArea').innerHTML = '';
     if (gid) openLobby(gid); else backHome();
   }
   $('#leaveBtn').onclick = () => emit('leave', {}, backToLobby);
@@ -246,7 +249,7 @@
     name: (pid) => (memberOf(pid) ? memberOf(pid).name : '—'),
     member: memberOf,
     act: (a, onOk) => emit('action', a, onOk),
-    status: (html) => { const s = $('#controls .status'); if (s) s.innerHTML = html; },
+    status: (html) => { const s = $('#controls .status'); if (s && s.said !== html) { s.said = html; s.innerHTML = html; } },
     local,
     rerender: () => render(),
   };
@@ -255,12 +258,12 @@
     const g = state.game;
     const me = memberOf(store.pid);
     const idle = g.phase === 'waiting' || g.phase === 'ended';
-    let html = '<div class="status"></div>';
+    let html = '<div class="status" data-still=""></div>';
     if (ctx.isHost && idle) html += `<button class="btn gold" data-start>${g.phase === 'ended' ? 'Ván mới' : 'Bắt đầu'}</button>`;
     if (ctx.isHost && idle && state.meta.bots && state.members.filter((m) => m.seat).length < state.meta.maxPlayers) html += '<button class="btn ghost small" data-bot>+ Thêm Đóm máy</button>';
     if (idle && me) html += `<button class="btn ghost small" data-seat>${me.seat ? 'Đứng dậy xem' : 'Ngồi vào bàn'}</button>`;
     if (me && me.coins < 100) html += '<button class="btn red small" data-refill><span class="only-tet">Xin lì xì 🧧</span><span class="only-noel">Xin quà Noel 🎁</span></button>';
-    $('#controls').innerHTML = html;
+    patch($('#controls'), html);
   }
   $('#controls').onclick = (e) => {
     const t = e.target.closest('button');
@@ -277,8 +280,8 @@
     const sorted = state.members.slice().sort((a, b) => (b.seat - a.seat));
     const top = Math.max(...state.members.map(shownCoins));
     const starId = top > 1000 && state.members.filter((m) => shownCoins(m) === top).length === 1 ? state.members.find((m) => shownCoins(m) === top).id : null;
-    $('#memberList').innerHTML = sorted.map((m) => `
-      <li class="${m.id === turn ? 'turn' : ''} ${m.connected ? '' : 'off'}">
+    patch($('#memberList'), sorted.map((m) => `
+      <li data-key="${m.id}" class="${m.id === turn ? 'turn' : ''} ${m.connected ? '' : 'off'}">
         <span class="av">${esc(m.avatar || '✨')}</span>
         <span class="nm">${esc(m.name)}${m.id === store.pid ? ' (bạn)' : ''}</span>
         ${m.id === state.hostId ? '<span class="tag host">Chủ</span>' : ''}
@@ -287,7 +290,7 @@
         ${m.id === starId ? '<span class="tag star" title="Giàu xu nhất phòng">⭐ Tinh tú</span>' : ''}
         <span class="xu">${shownCoins(m).toLocaleString('vi-VN')}</span>
         ${ctx.isHost && m.id !== store.pid && (g.phase === 'waiting' || g.phase === 'ended') ? `<button class="kick" data-kick="${m.id}" title="Mời ra">✕</button>` : ''}
-      </li>`).join('');
+      </li>`).join(''));
     const me = memberOf(store.pid);
     $('#meBox').innerHTML = me ? `${esc(me.avatar)} ${esc(me.name)} · <span class="coins">${shownCoins(me).toLocaleString('vi-VN')} xu</span>` : '';
   }
@@ -296,17 +299,20 @@
     if (b && confirm('Mời người này ra khỏi phòng?')) emit('kick', { pid: b.dataset.kick });
   };
 
-  let lastChatLen = 0;
+  let lastChat = null;
   function renderChat() {
     const log = $('#chatLog');
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-    log.innerHTML = state.chat.map((c) => c.system
-      ? `<div class="sys">✦ ${esc(c.text)}</div>`
-      : c.sticker && ART[c.sticker] ? `<div class="stk-line"><span class="who">${esc(c.name)}:</span><span class="stk-art">${ART[c.sticker]}<em>${CAPTION[c.sticker]}</em></span></div>`
-      : c.sticker ? `<div class="stk-line"><span class="who">${esc(c.name)}:</span> <span class="stk stk-${c.sticker}">${STICKERS[c.sticker] || ''}</span></div>`
-      : `<div><span class="who">${esc(c.name)}:</span> ${esc(c.text)}</div>`).join('');
-    if (atBottom || state.chat.length !== lastChatLen) log.scrollTop = log.scrollHeight;
-    lastChatLen = state.chat.length;
+    const newest = state.chat.length ? state.chat[state.chat.length - 1].t : 0;
+    if (log.dataset.at === `${state.code}.${newest}.${state.chat.length}`) return;
+    log.dataset.at = `${state.code}.${newest}.${state.chat.length}`;
+    patch(log, state.chat.map((c) => c.system
+      ? `<div data-key="${c.t}" class="sys">✦ ${esc(c.text)}</div>`
+      : c.sticker && ART[c.sticker] ? `<div data-key="${c.t}" class="stk-line"><span class="who">${esc(c.name)}:</span><span class="stk-art">${ART[c.sticker]}<em>${CAPTION[c.sticker]}</em></span></div>`
+      : c.sticker ? `<div data-key="${c.t}" class="stk-line"><span class="who">${esc(c.name)}:</span> <span class="stk stk-${c.sticker}">${STICKERS[c.sticker] || ''}</span></div>`
+      : `<div data-key="${c.t}"><span class="who">${esc(c.name)}:</span> ${esc(c.text)}</div>`).join(''));
+    if (atBottom || newest !== lastChat) log.scrollTop = log.scrollHeight;
+    lastChat = newest;
   }
   $('#stickers').innerHTML = Object.keys(CAPTION).map((k) => `<button class="stk-pick" data-s="${k}" title="${CAPTION[k]}" aria-label="${CAPTION[k]}">${ART[k]}</button>`).join('')
     + Object.entries(STICKERS).filter(([k]) => !ART[k]).map(([k, v]) => `<button class="stk stk-${k}" data-s="${k}">${v}</button>`).join('');

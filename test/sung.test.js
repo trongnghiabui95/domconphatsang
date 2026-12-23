@@ -134,3 +134,14 @@ test('súng: để máy tự đánh một ván thì có hạ nhau, không ai k�
   assert.ok(kills >= 10 && kills < 200, `số lần hạ ${kills}`);
   console.log('hạ', g.men.map((m) => m.kills).join(' '), 'cpu ms', (process.cpuUsage().user - t0) / 1000);
 });
+
+test('súng: snapshot trả lại số thứ tự lệnh mới nhất, số bậy thì bỏ qua', () => {
+  const g = begin(table(['An']), 1);
+  const m = g.men[0];
+  assert.deepEqual(g.snapshot().ack, []);
+  send(g, m, { x: 1, n: 4 });
+  assert.deepEqual(g.snapshot().ack, [[m.i, 4]]);
+  send(g, m, { x: -1, n: 'x'.repeat(999) });
+  assert.deepEqual(g.snapshot().ack, [[m.i, 4]]);
+  assert.equal(m.mx, -1, 'lệnh chạy vẫn nhận');
+});
