@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const { io: connect } = require('socket.io-client');
 const { createServer, pidOf } = require('../server');
 const { Room } = require('../server/rooms');
-const { validFace } = require('../server/games/ran');
+const { validFace } = require('../server/games/live');
 const Core = require('../public/js/ran-core');
 
 const FACE = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64');
@@ -110,9 +110,9 @@ test('rời phòng giữa ván rồi vào lại thì hết máy đánh thay', ()
   const room = table(['An', 'Binh']);
   const g = begin(room);
   room.leave('pid-An-0000');
-  assert.equal(g.isAuto(g.snakes[0]), true);
+  assert.equal(g.isAuto(g.snakes[0].pid), true);
   room.join('pid-An-0000', 'An', '✨');
-  assert.equal(g.isAuto(g.snakes[0]), false);
+  assert.equal(g.isAuto(g.snakes[0].pid), false);
   room.dispose();
 });
 
@@ -130,7 +130,7 @@ test('rắn: chơi qua mạng, thấy mặt nhau và lái được', async () =>
     assert.deepEqual(await got, { pid: pidOf('player-ran-a1-key-0001'), data: FACE });
     assert.equal((await b.call('face', { data: 'data:text/html,hi' })).ok, false);
     assert.ok((await a.call('start')).ok);
-    const sync = await b.call('ranSync');
+    const sync = await b.call('liveSync');
     assert.equal(sync.faces[pidOf('player-ran-a1-key-0001')], FACE);
     assert.equal(sync.snakes.length, 8);
     assert.ok((await a.call('steer', { a: 1.5, b: false })).ok);

@@ -5,6 +5,7 @@ const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
 const { Room, GAMES, cleanName } = require('./rooms');
+const { LiveGame } = require('./games/live');
 const MAX_ROOMS = 400;
 
 // Trình duyệt giữ một mã bí mật (key); người khác chỉ thấy pid = băm của key,
@@ -177,22 +178,22 @@ function createServer() {
       io.to(`room:${room.code}`).emit('react', { emoji, name: room.nameOf(pid) });
     }, 'chat'));
 
-    // Rắn Đóm: lái, đồng bộ và ảnh mặt. Không gọi pushRoom vì lệnh tới liên tục.
-    const snakeGame = () => {
+    // Trò thời gian thực (live.js): lái, đồng bộ và ảnh mặt. Không gọi pushRoom vì lệnh tới liên tục.
+    const liveGame = () => {
       const room = currentRoom();
-      if (room.gameId !== 'ran') throw new Error('Phòng này không chơi Rắn Đóm');
+      if (!(room.game instanceof LiveGame)) throw new Error('Trò này không dùng được lệnh đó');
       return room.game;
     };
     // Lái tối đa 20 lệnh mỗi giây nên có hạn mức riêng, không ăn vào hạn mức lệnh thường.
     const allowSteer = bucket(25, 50);
     socket.on('steer', (p, cb) => {
-      if (allowSteer() && p && typeof p === 'object') { try { snakeGame().steer(pid, p.a, p.b); } catch { /* vừa rời phòng */ } }
+      if (allowSteer() && p && typeof p === 'object') { try { liveGame().steer(pid, p); } catch { /* vừa rời phòng */ } }
       if (typeof cb === 'function') cb({ ok: true });
     });
-    socket.on('ranSync', handler(() => snakeGame().sync()));
+    socket.on('liveSync', handler(() => liveGame().sync()));
     let faceAt = 0;
     socket.on('face', handler(({ data }) => {
-      const game = snakeGame();
+      const game = liveGame();
       if (Date.now() - faceAt < 700) throw new Error('Đổi ảnh nhanh quá, chờ chút nhé');
       faceAt = Date.now();
       game.setFace(pid, data ?? null);

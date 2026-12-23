@@ -1,18 +1,16 @@
 'use strict';
 // Rắn Đóm: cả phòng cùng bò trên một sân, ăn đốm sáng để dài ra, đâm đầu vào thân rắn khác là tắt đèn.
-// Trò này chạy theo thời gian thực: máy chủ tính 20 nhịp mỗi giây và phát thẳng cho cả phòng qua room.stream().
+// Nhịp máy chủ, tiền vào cửa và ảnh mặt nằm ở live.js.
+const { LiveGame } = require('./live');
 const Core = require('../../public/js/ran-core');
 const { TICK, WORLD, START_MASS, BOOST_MIN, radius, bodyLen, wrap, step, pushTrail } = Core;
 
-const ENTRY = 30;
 const ROUND_MS = Number(process.env.RAN_ROUND_MS) || 180000;
 const RESPAWN = 3000 / TICK;
 const SHIELD = 2000 / TICK;
 const FOOD = 320;
 const MAX_FOOD = 1100;
 const MIN_SNAKES = 8; // thiếu người thì thả thêm rắn hoang cho sân đông vui
-const LATE_MS = 15000; // sát giờ thì không nhận thêm người
-const FACE_MAX = 15000; // phải nhỏ hơn maxHttpBufferSize trong index.js, quá là bị ngắt kết nối
 const COLORS = 12;
 const WILD = ['Rắn Hổ Mang', 'Rắn Lục', 'Rắn Nước', 'Rắn Ri Cá', 'Rắn Bông Súng', 'Rắn Ráo', 'Rắn Cạp Nong', 'Rắn Mối'];
 // Rắn hoang có mặt riêng, ván nào cũng góp mặt. Đổi tên ở đây, đổi ảnh thì thay file trong public/.
@@ -20,51 +18,25 @@ const STAR = { name: 'Bạn Đóm', face: 'img/ran/ban.jpg' };
 const r1 = (v) => Math.round(v * 10) / 10;
 const r3 = (v) => Math.round(v * 1000) / 1000;
 
-// Ảnh mặt chỉ nhận JPEG nhỏ dạng data URL; trình duyệt đã cắt và nén sẵn.
-function validFace(data) {
-  if (typeof data !== 'string' || data.length > FACE_MAX) return false;
-  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(data)) return false;
-  const head = Buffer.from(data.slice(23, 31), 'base64');
-  return head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
-}
-
-class Ran {
+class Ran extends LiveGame {
   static meta = { id: 'ran', name: 'Rắn Đóm', minPlayers: 1, maxPlayers: 10, bots: false, icon: '🐍' };
-  constructor(room, rnd = Math.random) {
-    this.room = room; this.rnd = rnd; this.phase = 'waiting';
-    this.faces = new Map(); // pid -> data URL, chỉ nằm trong bộ nhớ khi phòng còn mở
-    this.snakes = []; this.players = [];
-  }
+  constructor(room, rnd) { super(room, rnd); this.snakes = []; this.roundMs = ROUND_MS; }
 
-  start() {
-    const players = this.room.seats().map((p) => p.id).filter((p) => this.room.coinsOf(p) >= ENTRY);
-    if (!players.length) throw new Error(`Cần ít nhất ${ENTRY} xu để vào chơi`);
-    this.dispose();
-    this.pruneFaces();
-    this.players = []; this.pot = 0;
+  begin(players) {
     this.snakes = []; this.food = new Map(); this.foodId = 0;
-    this.tickNo = 0; this.result = null; this.results = null; this.winner = null;
     this.clearEvents();
     for (const p of players) this.addPlayer(p);
     this.addSnake(null, STAR.name, STAR.face);
     for (let i = 0; this.snakes.length < MIN_SNAKES; i++) this.addSnake(null, WILD[i % WILD.length]);
     while (this.food.size < FOOD) this.scatterFood();
     this.clearEvents();
-    this.endAt = Date.now() + ROUND_MS;
-    this.phase = 'playing';
     this.room.log(`Rắn Đóm bắt đầu! ${Math.round(ROUND_MS / 1000)} giây, hũ ${this.pot} xu, ai dài nhất thì ăn.`);
-    this.last = Date.now();
-    this.timer = setInterval(() => this.loop(), TICK);
-    if (this.timer.unref) this.timer.unref();
   }
-
-  dispose() { if (this.timer) clearInterval(this.timer); this.timer = null; }
 
   clearEvents() { this.ev = { add: [], del: [], born: [], dead: [], fresh: [] }; }
 
   addPlayer(pid) {
-    this.room.addCoins(pid, -ENTRY); this.pot += ENTRY;
-    this.players.push(pid);
+    this.payIn(pid);
     return this.addSnake(pid, this.room.nameOf(pid));
   }
 
@@ -112,31 +84,12 @@ class Ran {
     this.addFood(Math.cos(a) * d, Math.sin(a) * d, this.rnd() < 0.12 ? 3 : 1, Math.floor(this.rnd() * COLORS));
   }
 
-  // Người rời phòng thì để máy lái cho tới khi họ quay lại.
-  isAuto(s) {
-    if (!s.pid) return true;
-    const m = this.room.member(s.pid);
-    return !m || !m.connected || !!m.autoBot;
-  }
-
-  loop() {
-    // Hẹn giờ của Node hay trễ vài ms; chạy bù để tốc độ rắn không đổi, nhưng không dồn quá nhiều.
-    const now = Date.now();
-    let n = Math.floor((now - this.last) / TICK);
-    if (n > 5) { this.last = now - 5 * TICK; n = 5; }
-    for (; n > 0 && this.phase === 'playing'; n--) {
-      this.last += TICK;
-      try { this.tickOnce(); } catch (e) { console.error('ran error', e); }
-    }
-    if (this.phase === 'playing' && now >= this.endAt) { this.finish(); this.room.onChange(this.room); }
-  }
-
   tickOnce() {
     this.tickNo += 1;
     for (const s of this.snakes) {
       if (!s.alive) { if (this.tickNo >= s.backAt) this.spawn(s); continue; }
       if (s.shield > 0) s.shield -= 1;
-      if ((this.tickNo + s.i) % 3 === 0 && this.isAuto(s)) this.think(s);
+      if ((this.tickNo + s.i) % 3 === 0 && this.isAuto(s.pid)) this.think(s);
       const fast = s.boost && s.m > BOOST_MIN;
       step(s, s.target, s.boost);
       if (fast) {
@@ -243,85 +196,44 @@ class Ran {
   }
 
   // Lệnh lái tới rất dày nên đi đường riêng, không qua handle() để khỏi phát lại cả phòng.
-  steer(pid, a, boost) {
+  steer(pid, { a, b }) {
     if (this.phase !== 'playing' || typeof a !== 'number' || !Number.isFinite(a)) return;
     const s = this.snakes.find((x) => x.pid === pid);
     if (!s || !s.alive) return;
-    s.target = wrap(a); s.boost = !!boost;
+    s.target = wrap(a); s.boost = !!b;
   }
-
-  handle(pid, a) {
-    if (a.type !== 'enter') throw new Error('Hành động không hợp lệ');
-    if (this.phase !== 'playing') throw new Error('Ván chưa bắt đầu');
-    if (this.players.includes(pid)) throw new Error('Bạn đang chơi rồi');
-    if (this.endAt - Date.now() < LATE_MS) throw new Error('Sắp hết giờ, chờ ván sau nhé');
-    if (this.room.coinsOf(pid) < ENTRY) throw new Error(`Cần ít nhất ${ENTRY} xu để vào chơi`);
-    const m = this.room.member(pid);
-    if (!m) throw new Error('Không ở trong phòng');
-    if (!m.seat && this.room.seats().length >= Ran.meta.maxPlayers) throw new Error('Hết chỗ ngồi');
-    m.seat = true;
-    this.addPlayer(pid);
-    this.room.log(`${m.name} bò vào sân 🐍`);
-  }
-
-  setFace(pid, data) {
-    if (data === null) { this.faces.delete(pid); return; }
-    if (!validFace(data)) throw new Error('Ảnh không hợp lệ, thử ảnh khác nhé');
-    this.faces.set(pid, data);
-  }
-  pruneFaces() { for (const p of this.faces.keys()) if (!this.room.member(p)) this.faces.delete(p); }
 
   describe(s) { return { i: s.i, pid: s.pid, name: s.name, color: s.color, face: s.face }; }
 
   // Gửi mỗi nhịp: chỉ đầu rắn và phần thay đổi, thân thì trình duyệt tự nối.
   snapshot() {
     const e = this.ev, out = {
-      t: this.tickNo, l: Math.max(0, this.endAt - Date.now()),
+      t: this.tickNo, l: this.timeLeft(),
       s: this.snakes.filter((s) => s.alive).map((s) => [s.i, r1(s.x), r1(s.y), r3(s.a), r1(s.m), (s.boost && s.m > BOOST_MIN ? 1 : 0) | (s.shield > 0 ? 2 : 0)]),
     };
     for (const k of Object.keys(e)) if (e[k].length) out[k] = e[k];
     return out;
   }
 
-  // Gửi đủ một lần cho người mới vào hoặc vừa rớt mạng.
-  sync() {
-    this.pruneFaces();
-    const out = { phase: this.phase, faces: Object.fromEntries(this.faces) };
-    if (this.phase !== 'playing') return out;
-    return Object.assign(out, {
-      t: this.tickNo, l: Math.max(0, this.endAt - Date.now()),
+  syncBody() {
+    return {
       snakes: this.snakes.map((s) => ({
         ...this.describe(s), alive: s.alive, x: s.x, y: s.y, a: s.a, m: s.m, kills: s.kills, best: s.best,
         trail: s.trail.map(r1),
       })),
       food: [...this.food.values()].map((f) => [f.id, f.x, f.y, f.v, f.c]),
-    });
+    };
   }
 
   finish() {
-    this.dispose();
-    this.phase = 'ended';
     const mine = this.players.map((p) => this.snakes.find((s) => s.pid === p));
     const top = Math.max(...mine.map((s) => Math.round(s.best)));
     const winners = mine.filter((s) => Math.round(s.best) === top).map((s) => s.pid);
-    const share = Math.floor(this.pot / winners.length);
-    this.results = {};
-    for (const p of this.players) {
-      const got = winners.includes(p) ? share : 0;
-      this.room.addCoins(p, got);
-      this.results[p] = got - ENTRY;
-    }
-    this.winner = winners.length === 1 ? winners[0] : null;
+    this.payOut(winners);
     const rows = this.snakes.map((s) => ({ pid: s.pid, name: s.name, color: s.color, face: s.face, best: Math.round(s.best), kills: s.kills })).sort((a, b) => b.best - a.best);
     this.result = { winners, pot: this.pot, rows };
     this.room.log(`Hết giờ! ${winners.map((p) => this.room.nameOf(p)).join(', ')} dài nhất (${top}), ăn hũ ${this.pot} xu 🐍`);
   }
-
-  view() {
-    const base = { phase: this.phase, entry: ENTRY, roundMs: ROUND_MS };
-    if (this.phase === 'waiting') return base;
-    return { ...base, players: this.players, pot: this.pot, result: this.result, results: this.results, winner: this.winner };
-  }
 }
 
-module.exports = { Ran, validFace };
+module.exports = { Ran };

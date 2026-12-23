@@ -55,6 +55,7 @@
     tracnghiem: 'Cả bàn cùng trả lời, đúng và nhanh',
     duxuan: 'Bản Đóm Du Xuân: đổ xúc xắc, mua đất, thu tiền ghé chơi',
     ran: 'Gắn mặt mình lên đầu rắn, ăn đốm sáng, giành hũ',
+    sung: 'Chạy, né, nhặt súng, đấu tay đôi hoặc chia đội',
   };
 
   const socket = io({ auth: { key: store.key } });
@@ -112,8 +113,9 @@
     tracnghiem: '<div class="mini-tn"><span class="r">▲</span><span class="b">◆</span><span class="y">●</span><span class="g">■</span></div>',
     duxuan: '<div class="mini-dx"><span class="a">🏔️</span><span class="b">🏮</span><span class="c">🏝️</span><b>⚄⚂</b></div>',
     ran: '<div class="mini-ran"><i></i><i></i><i></i><i></i><i></i><b>😎</b></div>',
+    sung: '<div class="mini-sung"><b>😎</b><i></i><i></i><i></i><b>🤠</b></div>',
   };
-  const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người', tracnghiem: '1–10 người', duxuan: '2–4 người', ran: '1–10 người' };
+  const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người', tracnghiem: '1–10 người', duxuan: '2–4 người', ran: '1–10 người', sung: '1–10 người' };
   let allRooms = [];
   let lobbyGame = null;
   const show = (id) => ['#home', '#lobby', '#room'].forEach((x) => $(x).classList.toggle('hidden', x !== id));

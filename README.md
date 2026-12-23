@@ -18,6 +18,7 @@ Trang web chơi game ngày Tết nhiều người, giao diện đêm đom đóm 
 | ❓ Trắc Nghiệm Đóm | 1–10 | Cả bàn cùng trả lời 10 câu 4 đáp án (265 câu vui về đời sống: đố mẹo, văn phòng, ăn uống, Tết, mạng xã hội…), đúng và nhanh thì nhiều điểm, có bảng xếp hạng. |
 | 🎲 Cờ Tỷ Phú (Đóm Du Xuân) | 2–4 | Đổ 2 xúc xắc đi vòng 20 ô địa danh Việt Nam, mua đất du lịch, người khác ghé phải trả tiền (đủ cặp cùng màu x2), ô Bao Lì Xì rút thẻ may rủi, Kẹt xe nghỉ lượt, Chợ Hoa hốt hũ. Chơi 10 vòng, ai giàu nhất ăn hũ. |
 | 🐍 Rắn Đóm | 1–10 | Rắn bò thời gian thực: gắn ảnh mặt mình lên đầu rắn, ăn đốm sáng cho dài, đâm vào thân rắn khác là tắt đèn. Ván 3 phút, vào giữa chừng được, thiếu người có rắn hoang. |
+| 🔫 Đấu Súng Đóm | 1–10 | Bắn súng đối kháng nhìn từ trên xuống, thời gian thực: loạn đấu hoặc chia 2 đội, 5 loại súng, hộp máu, gắn ảnh mặt. Ván 3 phút, vào giữa chừng được, thiếu người có máy. |
 
 Mỗi người vào phòng được lì xì **1.000 xu** để chơi; hết xu thì bấm "Xin lì xì". Xu chỉ để vui, không quy đổi thành tiền.
 
@@ -49,16 +50,21 @@ server/
   index.js        Express + Socket.IO: tạo phòng, vào phòng, chat, thả cảm xúc
   rooms.js        Quản lý phòng, ghế ngồi, xu, chủ phòng, Đóm máy
   games/          Luật từng trò (máy chủ giữ toàn bộ luật, client không gian lận được)
-    caro.js  xiangqi.js  baucua.js  xidach.js  tienlen.js  phom.js  loto.js  vongquay.js  doangia.js  tracnghiem.js  duxuan.js  ran.js  quizdata.js  quizbank.js  cards.js
+    caro.js  xiangqi.js  baucua.js  xidach.js  tienlen.js  phom.js  loto.js  vongquay.js  doangia.js  tracnghiem.js  duxuan.js  ran.js  sung.js  live.js  quizdata.js  quizbank.js  cards.js
 public/
   index.html  css/style.css
   js/effects.js   Đom đóm bay, hoa rơi, pháo hoa
   js/games.js     Giao diện từng trò
   js/ran-core.js  Công thức di chuyển của rắn, máy chủ và trình duyệt dùng chung
   js/games5.js    Giao diện Rắn Đóm (canvas, lái, gắn ảnh mặt)
+  js/faces.js     Chọn, cắt và gửi ảnh mặt (dùng chung cho các trò thời gian thực)
+  js/sung-core.js Bản đồ, súng, di chuyển của Đấu Súng, máy chủ và trình duyệt dùng chung
+  js/games6.js    Giao diện Đấu Súng Đóm
   js/app.js       Sảnh, phòng, kết nối
 test/             node --test
 ```
+
+Trò thời gian thực thì kế thừa `LiveGame` trong `server/games/live.js` (nhịp 20 lần/giây, tiền vào cửa, ảnh mặt), xem `ran.js` và `sung.js`.
 
 Thêm trò mới: viết một class trong `server/games/` có `static meta`, `start()`, `handle(pid, action)`, `view(pid)` (và `botAction(pid)` nếu có máy chơi), đăng ký trong `server/rooms.js`, rồi thêm hàm vẽ trong `public/js/games.js`.
 

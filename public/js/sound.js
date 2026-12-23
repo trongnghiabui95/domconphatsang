@@ -203,6 +203,15 @@
     check: (t) => { tone(150, t, 0.2, 0.7, 'sine', sfxGain, 60); tone(150, t + 0.16, 0.25, 0.7, 'sine', sfxGain, 60); tone(330, t + 0.32, 0.9, 0.25, 'triangle', sfxGain, 300); tone(495, t + 0.32, 0.7, 0.12, 'sine', sfxGain, 470); },
     capture: (t) => { tone(200, t, 0.12, 0.8, 'sine', sfxGain, 90); noise(t, 0.08, 0.7, sfxGain, 1500, 1.2); noise(t + 0.06, 0.05, 0.4, sfxGain, 3000, 2); },
     error: (t) => tone(180, t, 0.15, 0.3, 'square', sfxGain, 140),
+    // Đấu Súng Đóm
+    luc: (t) => { noise(t, 0.09, 0.55, sfxGain, 1500, 0.8); tone(420, t, 0.09, 0.35, 'square', sfxGain, 110); },
+    lien: (t) => { noise(t, 0.05, 0.4, sfxGain, 2200, 0.8); tone(520, t, 0.05, 0.22, 'square', sfxGain, 180); },
+    chum: (t) => { noise(t, 0.2, 0.9, sfxGain, 900, 0.6); tone(190, t, 0.18, 0.6, 'sine', sfxGain, 55); },
+    ngam: (t) => { noise(t, 0.28, 0.8, sfxGain, 2600, 0.5); tone(900, t, 0.25, 0.35, 'sawtooth', sfxGain, 90); },
+    phao: (t) => { noise(t, 0.3, 0.5, sfxGain, 700, 1); tone(260, t, 0.3, 0.3, 'triangle', sfxGain, 700); },
+    boom: (t) => { noise(t, 0.5, 1, sfxGain, 380, 0.5); tone(110, t, 0.45, 0.9, 'sine', sfxGain, 32); },
+    hurt: (t) => { tone(240, t, 0.1, 0.45, 'sawtooth', sfxGain, 120); },
+    hitmark: (t) => { tone(1700, t, 0.04, 0.22, 'square'); },
   };
   function play(name) {
     if (!store.sfx || !init() || !SFX[name]) return;
