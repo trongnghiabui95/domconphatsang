@@ -21,6 +21,7 @@ Trang web chơi game ngày Tết nhiều người, giao diện đêm đom đóm 
 | 🔫 Đấu Súng Đóm | 1–10 | Bắn súng đối kháng nhìn từ trên xuống, thời gian thực: loạn đấu hoặc chia 2 đội, 5 loại súng, hộp máu, gắn ảnh mặt. Ván 3 phút, vào giữa chừng được, thiếu người có máy. |
 | 🥊 Húc Đóm | 1–10 | Sân tròn co giãn, lấy đà húc người khác văng ra ngoài; đồ biến khổng lồ, húc cực mạnh, đóng băng. Ván 2 phút. |
 | 💣 Đặt Bom Đóm | 1–8 | Mê cung thùng gỗ: đặt bom phá thùng, nhặt đồ, bẫy nhau. Ván 3 phút. |
+| 🥋 Võ Đài Đóm | 1–2 | Đấu tay đôi nhìn ngang: 4 võ sĩ, đấm đá, thủ, nhảy, tuyệt chiêu; thắng 2 hiệp ăn hũ. Thiếu người có máy, người tới sau thay máy; người khác vào xem được. |
 
 Mỗi người vào phòng được lì xì **1.000 xu** để chơi; hết xu thì bấm "Xin lì xì". Xu chỉ để vui, không quy đổi thành tiền.
 
@@ -52,7 +53,7 @@ server/
   index.js        Express + Socket.IO: tạo phòng, vào phòng, chat, thả cảm xúc
   rooms.js        Quản lý phòng, ghế ngồi, xu, chủ phòng, Đóm máy
   games/          Luật từng trò (máy chủ giữ toàn bộ luật, client không gian lận được)
-    caro.js  xiangqi.js  baucua.js  xidach.js  tienlen.js  phom.js  loto.js  vongquay.js  doangia.js  tracnghiem.js  duxuan.js  ran.js  sung.js  huc.js  bom.js  brawl.js  live.js  quizdata.js  quizbank.js  cards.js
+    caro.js  xiangqi.js  baucua.js  xidach.js  tienlen.js  phom.js  loto.js  vongquay.js  doangia.js  tracnghiem.js  duxuan.js  ran.js  sung.js  huc.js  bom.js  vo.js  brawl.js  live.js  quizdata.js  quizbank.js  cards.js
 public/
   index.html  css/style.css
   js/effects.js   Đom đóm bay, hoa rơi, pháo hoa
@@ -67,6 +68,7 @@ public/
   js/live-kit.js  Khung giao diện chung cho Húc Đóm, Đặt Bom Đóm
   js/huc-core.js, js/games7.js  Vật lý và giao diện Húc Đóm
   js/bom-core.js, js/games8.js  Bản đồ và giao diện Đặt Bom Đóm
+  js/vo-core.js, js/games9.js  Bảng đòn và giao diện Võ Đài Đóm
   js/app.js       Sảnh, phòng, kết nối
 test/             node --test
 ```

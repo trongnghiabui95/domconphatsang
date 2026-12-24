@@ -1286,3 +1286,25 @@ body.rd-full .mascot, body.rd-full .lantern, body.rd-full #petals { display: non
   #myHand, #phHand { gap: 3px 2px; }
   #myHand .card, #phHand .card { --w: 41px; }
 }
+
+/* ---------------- Võ Đài Đóm ---------------- */
+.gc-vo { --c1: #7a2b2b; --c2: #1c1436; }
+.mini-vo { display: flex; align-items: center; gap: 2px; line-height: 1; }
+.mini-vo b { font-size: 38px; } .mini-vo b:last-child { transform: rotate(18deg); }
+.mini-vo i { font-style: normal; font-size: 26px; } .mini-vo i:first-of-type { transform: rotate(90deg); }
+.vo-root .rd-top, .vo-root .rd-rank, .vo-root .rd-feed, .vo-root .sg-gun { display: none !important; }
+.vo-heroes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 8px; }
+.vo-heroes button { font: inherit; padding: 7px 2px; border-radius: 12px; cursor: pointer; color: var(--text); background: rgba(255, 255, 255, .07); border: 2px solid rgba(255, 255, 255, .18); }
+.vo-heroes button b { display: block; font-size: 12px; line-height: 1.25; margin-top: 2px; }
+.vo-heroes button span { font-size: 24px; line-height: 1.1; }
+.vo-heroes button.on { border-color: var(--firefly); background: rgba(232, 255, 107, .16); }
+.vo-root .rd-card { max-width: 470px; padding: 10px 14px; }
+.vo-root .rd-card p { font-size: 13px; margin-bottom: 7px; }
+.vo-score { font-weight: 800; font-size: 17px; }
+@media (pointer: coarse) {
+  .vo-root .rd-boost { width: 70px; height: 70px; font-size: 29px; }
+  .vo-root .rd-boost[data-act=p] { right: 92px; bottom: 34px; }
+  .vo-root .rd-boost[data-act=k] { right: 14px; bottom: 58px; }
+  .vo-root .rd-boost[data-act=s] { right: 74px; bottom: 116px; border-color: #ff8a5a; opacity: .45; }
+  .vo-root.vo-full .rd-boost[data-act=s] { opacity: 1; box-shadow: 0 0 20px 4px rgba(255, 138, 90, .7); }
+}

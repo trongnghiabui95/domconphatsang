@@ -1,5 +1,6 @@
-/* Khung giao diện chung cho các trò hỗn chiến (Húc Đóm, Đặt Bom Đóm): đồng bộ với máy chủ, dự đoán đường đi của mình,
-   cần gạt cảm ứng, camera, bảng điểm, lớp phủ. Mỗi trò đưa vào phần riêng qua spec, xem games7.js và games8.js. */
+/* Khung giao diện chung cho các trò hỗn chiến (Húc Đóm, Đặt Bom Đóm, Võ Đài Đóm): đồng bộ với máy chủ, dự đoán đường đi của mình,
+   cần gạt cảm ứng, camera, bảng điểm, lớp phủ. Mỗi trò đưa vào phần riêng qua spec, xem games7.js và games8.js.
+   Trò có nhiều nút, tự vẽ sân và thẻ riêng (keys, buttons, scene, card) thì xem games9.js. */
 (function () {
   const { esc } = window.GameUI;
   const Faces = window.Faces, D = window.LiveDraw;
@@ -34,6 +35,8 @@
       },
       ring: (x, y, r, h, life = 450) => W.fx.push({ k: 'ring', x, y, r, h, at: performance.now(), life }),
       text: (x, y, v, h = 60) => W.fx.push({ k: 'text', x, y, v, h, at: performance.now(), life: 900 }),
+      fx: drawFx, get root() { return root; },
+      resync() { W.synced = false; sync(); }, overlay: drawOverlay,
       man: drawMan, emoji: (e, x, y, size) => D.emoji(g2, e, x, y, size), light: (x, y, r, h, a) => D.light(g2, x, y, r, h, a), shadow: (x, y, rx, ry) => D.shadow(g2, x, y, rx, ry),
       get art() { return D.artScale(W.zoom || 1, W.dpr); }, // độ nét cho ảnh sân vẽ sẵn
     };
@@ -115,11 +118,12 @@
       ctx.socket.on(spec.id, onSnap);
       ctx.socket.on('face', ({ pid, data }) => { if (W && pid !== ctx.me) { Faces.load(W.faces, pid, data); drawOverlay(); } });
       ctx.socket.on('disconnect', () => { if (W) { W.synced = false; W.rejoin = true; } });
-      const KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
+      const KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', ...Object.keys(spec.keys || {})];
       window.addEventListener('keydown', (e) => {
         if (!W || W.phase !== 'playing' || !root || !root.isConnected || !mine() || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !KEYS.includes(e.code)) return;
         e.preventDefault();
         if (e.repeat) return;
+        if (spec.keys && spec.keys[e.code]) { input.tap = spec.keys[e.code]; return; }
         if (e.code === 'Space') input.tap = true;
         delete input.keys[e.code]; input.keys[e.code] = true; // phím bấm sau được ưu tiên
       });
@@ -134,10 +138,10 @@
         if (e.pointerType === 'mouse') {
           if (e.button !== 0) return;
           if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
-          input.tap = true; return;
+          input.tap = spec.buttons ? spec.buttons[0][0] : true; return;
         }
         e.preventDefault();
-        if (!input.stick) input.stick = { id: e.pointerId, x, y, dx: 0, dy: 0 }; else input.tap = true;
+        if (!input.stick) input.stick = { id: e.pointerId, x, y, dx: 0, dy: 0 }; else if (!spec.buttons) input.tap = true;
       };
       cv.onpointermove = (e) => {
         const s = input.stick;
@@ -149,9 +153,10 @@
       };
       cv.onpointerup = cv.onpointercancel = (e) => { if (input.stick && input.stick.id === e.pointerId) input.stick = null; };
       cv.oncontextmenu = (e) => e.preventDefault();
-      const b = root.querySelector('.rd-boost');
-      b.onpointerdown = (e) => { e.preventDefault(); input.tap = true; };
-      b.oncontextmenu = (e) => e.preventDefault();
+      root.querySelectorAll('.rd-boost').forEach((b) => {
+        b.onpointerdown = (e) => { e.preventDefault(); input.tap = b.dataset.act || true; };
+        b.oncontextmenu = (e) => e.preventDefault();
+      });
     }
     function wish() {
       if (input.stick) {
@@ -181,7 +186,7 @@
       if (!cmd.b && s && !s.b && s.x === cmd.x && s.y === cmd.y && now - input.sentAt < 1000) return;
       input.sent = cmd; input.sentAt = now;
       let act = false;
-      if (cmd.b && now >= W.readyAt && spec.act) { act = spec.act(kit, mine(), now) !== false; }
+      if (cmd.b && now >= W.readyAt && spec.act) { const r = spec.act(kit, mine(), now, cmd.b); act = r === undefined ? true : r; }
       cmd.n = D.command(W, input, { x: cmd.x, y: cmd.y, act });
       const w = W;
       ctx.socket.emit('steer', cmd, () => { w.rttNew += (performance.now() - now - w.rttNew) * 0.15; });
@@ -266,15 +271,16 @@
       W.dpr = dpr;
       const z = Math.sqrt((w * h) / (spec.area[0] * spec.area[1]));
       W.zoom = z;
-      D.outside(g2, w, h, W.cam, z, D.isNoel(), W.phase === 'playing' && W.synced ? spec.covers((now - W.base) / TICK) : null);
+      const live = W.phase === 'playing' && W.synced;
+      if (!spec.scene) D.outside(g2, w, h, W.cam, z, D.isNoel(), W.phase === 'playing' && W.synced ? spec.covers((now - W.base) / TICK) : null);
       if (W.phase === 'playing' && W.synced) {
         W.err.x *= Math.exp(-dt * 9); W.err.y *= Math.exp(-dt * 9);
         D.runClocks(W, now, dt);
         for (const m of W.men.values()) m.pos = m.alive ? posOf(m) : null;
         sendInput(now);
-        drawWorld(w, h, z, now, dt, mine());
+        if (spec.scene) { spec.scene(kit, w, h, now, dt, live); drawStick(h, mine()); } else drawWorld(w, h, z, now, dt, mine());
         if (now - W.boardAt > 200) { W.boardAt = now; drawBoard(); drawHud(now, mine()); }
-      } else {
+      } else if (spec.scene) spec.scene(kit, w, h, now, dt, live); else {
         g2.save(); g2.translate(w / 2, h * (W.phase === 'ended' ? 0.5 : 0.24)); g2.scale(z, z); spec.idle(kit, now, W.phase === 'ended', w / z); g2.restore();
       }
     }
@@ -306,6 +312,9 @@
         const c = D.label(W.note.text, Math.round(Math.min(32, w / 14)), '#e8ff6b', W.dpr, 800), k = t < 0.12 ? 0.6 + (t / 0.12) * 0.5 : t < 0.2 ? 1.1 - ((t - 0.12) / 0.08) * 0.1 : 1;
         g2.globalAlpha = Math.min(1, (1 - t) * 3); g2.drawImage(c, w / 2 - (c.w * k) / 2, h * 0.27 - (c.h * k) / 2, c.w * k, c.h * k); g2.globalAlpha = 1;
       }
+      drawStick(h, me);
+    }
+    function drawStick(h, me) {
       if (isTouch && me && me.alive) {
         const s = input.stick, x = s ? s.x : 84, y = s ? s.y : h - 104;
         g2.fillStyle = 'rgba(8,12,34,.3)'; g2.strokeStyle = `rgba(255,255,255,${s ? 0.8 : 0.5})`; g2.lineWidth = 2; g2.beginPath(); g2.arc(x, y, STICK, 0, TAU); g2.fill(); g2.stroke();
@@ -341,7 +350,9 @@
       if (!W || !root) return;
       const el = root.querySelector('.rd-over'), g = W.view;
       let cls = 'rd-over', html = '';
-      if (W.phase === 'waiting') {
+      if (spec.card && (W.phase === 'waiting' || (W.phase === 'ended' && g.result))) {
+        cls += ' low'; html = spec.card(kit, g, faceTag, faceBtn);
+      } else if (W.phase === 'waiting') {
         cls += ' low';
         html = `<div class="rd-card"><h3>${spec.icon} ${spec.name}</h3><p>${isTouch ? spec.howTouch : spec.howKeys} ${spec.rules}</p>
           <p class="muted">Mỗi người góp ${g.entry} xu. Hết ${Math.round(g.roundMs / 60000)} phút, ai hạ nhiều nhất ăn cả hũ.</p>${faceBtn('gold')}</div>`;
@@ -350,7 +361,7 @@
           <li class="${m.pid === ctx.me ? 'me' : ''}"><em>${g.result.winners.includes(m.pid) ? '🏆' : k + 1}</em>${faceTag(m)}<span>${esc(m.name)}${m.pid ? '' : ' <small>máy</small>'}</span><small>bị hạ ${m.deaths}</small><b>${m.kills}</b></li>`).join('')}</ol>${faceBtn('ghost')}</div>`;
       } else if (W.phase === 'playing' && W.synced) {
         const me = mine();
-        if (!me) { cls += ' bar'; html = `<div class="rd-card row"><span>Bạn đang xem</span><button class="btn gold small" data-r="enter">Vào chơi (${g.entry} xu)</button></div>`; }
+        if (!me) { cls += ' bar'; html = `<div class="rd-card row"><span>Bạn đang xem</span>${spec.canEnter && !spec.canEnter(kit) ? '' : `<button class="btn gold small" data-r="enter">${spec.enterText || 'Vào chơi'} (${g.entry} xu)</button>`}</div>`; }
         else if (!me.alive) { cls += ' pass low'; html = `<div class="rd-card"><h3>${spec.deadTitle}</h3><p>${W.killer && W.killer !== me ? `<b>${esc(W.killer.name)}</b> ${spec.deadBy}` : spec.deadSelf}. Vào lại sau <b class="rd-cd">3</b> giây.</p></div>`; }
       } else if (W.phase === 'playing') html = '<div class="rd-card"><p>Đang vào sân…</p></div>';
       el.className = cls + (html ? '' : ' hidden');
@@ -373,17 +384,17 @@
     }
 
     function build(area) {
-      area.innerHTML = `<div class="rd-root sg-root lk-root"><canvas></canvas>
+      area.innerHTML = `<div class="rd-root sg-root lk-root ${spec.id}-root"><canvas></canvas>
         <div class="rd-top"><div class="rd-score"></div><div class="rd-time"></div></div>
         <ol class="rd-rank"></ol><div class="rd-feed"></div><div class="sg-gun"></div>
         <div class="rd-tools"><button data-r="face" aria-label="Đổi ảnh mặt">🙂</button><button data-r="full" aria-label="Toàn màn hình">⛶</button></div>
-        <button class="rd-boost" aria-label="${spec.actName}">${spec.actIcon}</button><div class="rd-over hidden"></div></div>`;
+        ${(spec.buttons || [['', spec.actIcon, spec.actName]]).map(([id, icon, name]) => `<button class="rd-boost" data-act="${id}" aria-label="${name}">${icon}</button>`).join('')}<div class="rd-over hidden"></div></div>`;
       area.onclick = null;
       root = area.firstElementChild;
       cv = root.querySelector('canvas'); g2 = cv.getContext('2d');
       root.onclick = (e) => {
         const b = e.target.closest('[data-r]');
-        if (!b) return;
+        if (!b) { if (spec.click) spec.click(kit, e.target); return; }
         if (b.dataset.r === 'face') Faces.openBox(ctx, () => W && W.faces, drawOverlay);
         else if (b.dataset.r === 'full') setFull(!document.body.classList.contains('rd-full'));
         else if (b.dataset.r === 'enter') ctx.act({ type: 'enter' }, () => { if (isTouch) setFull(true); });
@@ -410,7 +421,7 @@
           if (isTouch && g.players.includes(c.me)) setFull(true);
         }
         if (!W.synced) sync();
-        c.status(`${g.players.includes(c.me) ? '' : 'Đang xem · '}Hũ <b>${g.pot} xu</b> · hạ nhiều nhất thì ăn`);
+        c.status(`${g.players.includes(c.me) ? '' : 'Đang xem · '}Hũ <b>${g.pot} xu</b> · ${spec.goal || 'hạ nhiều nhất thì ăn'}`);
       } else {
         if (was === 'playing') { setFull(false); letGo(); }
         c.status(g.phase === 'ended' ? 'Chủ phòng bấm <b>Ván mới</b> để chơi tiếp.' : c.isHost ? 'Rủ bạn vào rồi bấm <b>Bắt đầu</b>. Thiếu người đã có máy.' : 'Chờ chủ phòng bấm <b>Bắt đầu</b>.');

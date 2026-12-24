@@ -211,6 +211,10 @@
     phao: (t) => { noise(t, 0.3, 0.5, sfxGain, 700, 1); tone(260, t, 0.3, 0.3, 'triangle', sfxGain, 700); },
     boom: (t) => { noise(t, 0.5, 1, sfxGain, 380, 0.5); tone(110, t, 0.45, 0.9, 'sine', sfxGain, 32); },
     hurt: (t) => { tone(240, t, 0.1, 0.45, 'sawtooth', sfxGain, 120); },
+    // Võ Đài Đóm
+    vut: (t) => { noise(t, 0.1, 0.28, sfxGain, 1100, 1.6); },
+    dam: (t) => { noise(t, 0.09, 0.9, sfxGain, 700, 0.8); tone(170, t, 0.12, 0.8, 'sine', sfxGain, 60); },
+    do: (t) => { noise(t, 0.05, 0.4, sfxGain, 2600, 2); tone(520, t, 0.07, 0.25, 'triangle', sfxGain, 380); },
     hitmark: (t) => { tone(1700, t, 0.04, 0.22, 'square'); },
   };
   function play(name) {

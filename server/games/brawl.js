@@ -19,8 +19,9 @@ class Brawl extends LiveGame {
     for (const p of players) this.addPlayer(p);
     for (let i = 0; this.men.length < this.constructor.minMen; i++) this.addMan(null, BOTS[i % BOTS.length]);
     this.clearEvents();
-    this.room.log(`${this.constructor.meta.name} bắt đầu! ${Math.round(this.roundMs / 1000)} giây, hũ ${this.pot} xu.`);
+    this.room.log(this.hello());
   }
+  hello() { return `${this.constructor.meta.name} bắt đầu! ${Math.round(this.roundMs / 1000)} giây, hũ ${this.pot} xu.`; }
 
   clearEvents() {
     this.ev = { fresh: [], born: [], dead: [] };

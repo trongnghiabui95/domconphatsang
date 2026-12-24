@@ -59,6 +59,7 @@
     sung: 'Chạy, né, nhặt súng, đấu tay đôi hoặc chia đội',
     huc: 'Lấy đà húc nhau văng khỏi sân, sân co dần',
     bom: 'Đặt bom phá thùng, nhặt đồ, bẫy nhau trong mê cung',
+    vo: 'Đấm, đá, đỡ, tung tuyệt chiêu, thắng 2 hiệp ăn hũ',
   };
 
   const socket = io({ auth: { key: store.key } });
@@ -119,8 +120,9 @@
     sung: '<div class="mini-sung"><b>😎</b><i></i><i></i><i></i><b>🤠</b></div>',
     huc: '<div class="mini-huc"><b>😤</b><i>💥</i><b>😵</b></div>',
     bom: '<div class="mini-bom"><i>🔥</i><b>💣</b><i>🔥</i></div>',
+    vo: '<div class="mini-vo"><b>😠</b><i>👊</i><i>💥</i><b>😫</b></div>',
   };
-  const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người', tracnghiem: '1–10 người', duxuan: '2–4 người', ran: '1–10 người', sung: '1–10 người', huc: '1–10 người', bom: '1–8 người' };
+  const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người', tracnghiem: '1–10 người', duxuan: '2–4 người', ran: '1–10 người', sung: '1–10 người', huc: '1–10 người', bom: '1–8 người', vo: '1–2 người' };
   let allRooms = [];
   let lobbyGame = null;
   const show = (id) => ['#home', '#lobby', '#room'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
@@ -248,6 +250,7 @@
     get isHost() { return state && state.hostId === store.pid; },
     name: (pid) => (memberOf(pid) ? memberOf(pid).name : '—'),
     member: memberOf,
+    get members() { return state ? state.members : []; },
     act: (a, onOk) => emit('action', a, onOk),
     status: (html) => { const s = $('#controls .status'); if (s && s.said !== html) { s.said = html; s.innerHTML = html; } },
     local,
