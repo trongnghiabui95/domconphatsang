@@ -120,6 +120,25 @@
     return true;
   }
   const SHOUT_MS = 1600, EAT_MS = 600;
+  // Khán giả thả cảm xúc: bật lên ở quân vừa đi (chưa ai đi thì giữa sông). Ping (có r, c): nháy đúng ô được bấm.
+  const CHEERS = ['👏', '🔥', '😂', '😱', '🤔', '💀', '❤️', '😴'];
+  function xqCheer(area, g, me, { emoji, name, color, ...ping }) {
+    const box = area.querySelector('.xq-fx');
+    if (!box) return;
+    let [r, c] = !emoji ? [ping.r, ping.c] : g.last ? [g.last[2], g.last[3]] : [4.5, 4];
+    if (g.players && g.players[1] === me) { r = 9 - r; c = 8 - c; }
+    while (box.children.length >= 8) box.firstChild.remove();
+    const el = document.createElement('span');
+    el.className = emoji ? 'xq-cheer' : 'xq-ping';
+    el.style.setProperty('--hue', color);
+    // Lệch nhẹ mỗi cái một chỗ để không đè lên nhau; sát mép thì đẩy vào trong cho khỏi khuất.
+    el.style.left = !emoji ? `${((c + 0.5) / 9) * 100}%` : `${Math.max(9, Math.min(91, ((c + 0.5) / 9) * 100 + (Math.random() - 0.5) * 16))}%`;
+    el.style.top = !emoji ? `${((r + 0.5) / 10) * 100}%` : `${Math.max(20, ((r + 0.5) / 10) * 100 - Math.random() * 5)}%`;
+    if (!emoji && r < 1) el.classList.add('low'); // hàng trên cùng thì ghi tên phía dưới
+    el.innerHTML = `${emoji ? esc(emoji) : '<i></i>'}<small>${esc(name)}</small>`;
+    el.addEventListener('animationend', (e) => { if (e.target === el) el.remove(); });
+    box.appendChild(el);
+  }
   function cotuong(area, g, ctx) {
     const [red, black] = g.players || [];
     const L = ctx.local;
@@ -188,14 +207,16 @@
         ${g.moveLeft != null && g.turnColor === col ? `<span class="xq-mv" title="Thời gian còn lại cho nước này">${Math.ceil(g.moveLeft / 1000)}s</span>` : ''}
         ${g.timeLeft ? `<span class="xq-clock" data-col="${col}">${mmss(g.timeLeft[col])}</span>` : ''}
       </div>`;
+    const seat = ctx.member(ctx.me), watching = !!seat && !seat.seat;
     const top = flip ? plate(red, 'r') : plate(black, 'b');
     const bottom = flip ? plate(black, 'b') : plate(red, 'r');
     const moves = g.moves.map((m, i) => (i % 2 === 0 ? `<li><b>${i / 2 + 1}.</b> <span class="mr">${esc(m.text)}</span>` : ` <span class="mb">${esc(m.text)}</span></li>`)).join('') + (g.moves.length % 2 ? '</li>' : '');
     patch(area, `${xqLevelBar(g, ctx)}
       <div class="xq-layout">
         <div class="xq-main">${top}
-          <div class="xq-wrap"><div class="xq ${g.check && g.phase === 'playing' ? 'in-check' : ''}"><div class="xq-bg" data-still="bg${flip}">${xqBoardSVG(flip)}</div>${html}</div></div>
+          <div class="xq-wrap"><div class="xq ${g.check && g.phase === 'playing' ? 'in-check' : ''} ${watching ? 'watching' : ''}"><div class="xq-bg" data-still="bg${flip}">${xqBoardSVG(flip)}</div>${html}<div class="xq-fx" data-key="fx" data-still="" aria-hidden="true"></div></div></div>
           ${bottom}
+          ${watching ? `<div class="xq-cheers"><span>Bấm vào bàn cờ để ping một ô, hoặc cổ vũ nước vừa đi:</span>${CHEERS.map((e) => `<button data-cheer="${e}" aria-label="Thả ${e} lên bàn cờ">${e}</button>`).join('')}</div>` : ''}
           ${g.phase === 'playing' && (g.players || []).includes(ctx.me) ? '<div class="actions"><button class="btn ghost small" data-resign>Xin thua</button></div>' : ''}
         </div>
         <div class="xq-side"><div class="xq-tally"><span>${esc(ctx.name(sa))}</span><b>${score[sa] || 0} – ${score[sb] || 0}</b><span>${esc(ctx.name(sb))}</span>${score.draws ? `<small>Hòa ${score.draws}</small>` : ''}</div><h4>Biên bản</h4><ol class="xq-moves">${moves || '<li class="muted none">Chưa đi nước nào</li>'}</ol></div>
@@ -224,6 +245,14 @@
     }
 
     area.onclick = (e) => {
+      const cheer = e.target.closest('[data-cheer]'), say = (ev, msg) => ctx.socket.emit(ev, msg, (res) => { if (res && !res.ok) ctx.toast(res.error); });
+      if (cheer) return say('cheer', { emoji: cheer.dataset.cheer });
+      if (watching && e.target.closest('.xq')) {
+        const q = area.querySelector('.xq-fx').getBoundingClientRect(), cell = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v * n)));
+        let r = cell((e.clientY - q.top) / q.height, 10), c = cell((e.clientX - q.left) / q.width, 9);
+        if (flip) { r = 9 - r; c = 8 - c; }
+        return say('boardPing', { r, c });
+      }
       if (xqLevelClick(e, ctx) || resignClick(e, ctx) || !myTurn) return;
       const dot = e.target.closest('[data-to]');
       if (dot && sel) {
@@ -445,5 +474,5 @@
     };
   }
 
-  window.GameUI = { caro, cotuong, baucua, xidach, tienlen, esc, cardHTML, intro, fanHTML, xdResultDelay };
+  window.GameUI = { caro, cotuong, xqCheer, baucua, xidach, tienlen, esc, cardHTML, intro, fanHTML, xdResultDelay };
 })();

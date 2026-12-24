@@ -1,12 +1,27 @@
 'use strict';
 const path = require('path');
 const crypto = require('crypto');
+const fs = require('fs');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
 const { Room, GAMES, cleanName } = require('./rooms');
 const { LiveGame } = require('./games/live');
 const MAX_ROOMS = 400;
+
+// Mã phiên bản của giao diện: băm nội dung thư mục public. Lên bản mới là mã đổi.
+const PUBLIC = path.join(__dirname, '..', 'public');
+const VERSION = (() => {
+  const h = crypto.createHash('sha256');
+  const walk = (dir) => {
+    for (const f of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const p = path.join(dir, f.name);
+      if (f.isDirectory()) walk(p); else h.update(path.relative(PUBLIC, p)).update(fs.readFileSync(p));
+    }
+  };
+  walk(PUBLIC);
+  return h.digest('hex').slice(0, 12);
+})();
 
 // Trình duyệt giữ một mã bí mật (key); người khác chỉ thấy pid = băm của key,
 // nên biết pid cũng không mạo danh được.
@@ -24,16 +39,19 @@ function bucket(rate, burst) {
     return true;
   };
 }
+const CHEERS = ['👏', '🔥', '😂', '😱', '🤔', '💀', '❤️', '😴'];
 const STICKERS = ['sang', 'bzz', 'tatden', 'lixi', 'ganh', 'chay', 'hoa', 'non', 'tinhtu', 'emgi', 'songgio', 'bacphan', 'thienly'];
 
 function createServer() {
   const app = express();
-  app.use(express.static(path.join(__dirname, '..', 'public')));
+  app.get('/js/version.js', (_req, res) => res.set('Cache-Control', 'no-store').type('js').send(`window.APP_VERSION = '${VERSION}';`));
+  app.use(express.static(PUBLIC));
   app.get('/healthz', (_req, res) => res.send('ok'));
 
   const server = http.createServer(app);
   const io = new Server(server, { cors: { origin: false }, maxHttpBufferSize: 16e3 });
   const rooms = new Map();
+  const refreshed = new Map(); // mã trình duyệt -> số lần đã nhắc tải lại; tối đa 3 để không bao giờ lặp mãi
 
   const newCode = () => {
     if (rooms.size >= MAX_ROOMS) throw new Error('Sân chơi đang quá đông, thử lại sau ít phút nhé');
@@ -75,6 +93,12 @@ function createServer() {
   io.on('connection', (socket) => {
     const key = String(socket.handshake.auth?.key || '');
     if (!/^[\w-]{16,64}$/.test(key)) { socket.emit('reload'); socket.disconnect(true); return; }
+    // Tab mở từ trước khi lên bản mới: giao diện cũ không hiểu dữ liệu mới, nên cho tải lại.
+    if (socket.handshake.auth.v !== VERSION && (refreshed.get(key) || 0) < 3) {
+      if (refreshed.size > 5000) refreshed.clear();
+      refreshed.set(key, (refreshed.get(key) || 0) + 1);
+      socket.emit('reload');
+    }
     const pid = pidOf(key);
     socket.data.pid = pid;
     socket.join('lobby');
@@ -160,6 +184,7 @@ function createServer() {
         if (sock && sock.data.pid === String(p.pid)) { sock.leave(`room:${room.code}`); sock.data.room = null; sock.join('lobby'); sock.emit('kicked'); }
       }
     }));
+    socket.on('color', roomCmd((room) => room.changeColor(pid)));
     socket.on('seat', roomCmd((room) => room.toggleSeat(pid)));
     socket.on('refill', roomCmd((room) => room.refill(pid)));
     socket.on('chat', roomCmd((room, p) => {
@@ -178,6 +203,25 @@ function createServer() {
       if (!allowed.includes(emoji)) throw new Error('Không hỗ trợ');
       io.to(`room:${room.code}`).emit('react', { emoji, name: room.nameOf(pid) });
     }, 'chat'));
+
+    // Khán giả tương tác lên bàn cờ tướng: thả cảm xúc ở nước vừa đi hoặc ping một ô.
+    // Người đang ngồi bàn thì không, và chỉ phát thoáng qua, không lưu.
+    const allowCheer = bucket(2, 5);
+    const fromCrowd = (ev, data) => {
+      const room = currentRoom(), m = room.member(pid);
+      if (room.gameId !== 'cotuong') throw new Error('Trò này chưa có cổ vũ trên bàn');
+      if (!m || m.seat) throw new Error('Chỉ khán giả mới tương tác lên bàn cờ được');
+      if (!allowCheer()) throw new Error('Từ từ thôi, để người ta còn nghĩ cờ');
+      io.to(`room:${room.code}`).emit(ev, { ...data, name: m.name, color: room.colors.get(pid) });
+    };
+    socket.on('cheer', handler(({ emoji }) => {
+      if (!CHEERS.includes(emoji)) throw new Error('Không có cảm xúc này');
+      fromCrowd('cheer', { emoji });
+    }));
+    socket.on('boardPing', handler(({ r, c }) => {
+      if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r > 9 || c < 0 || c > 8) throw new Error('Ô này không có trên bàn');
+      fromCrowd('boardPing', { r, c });
+    }));
 
     // Trò thời gian thực (live.js): lái, đồng bộ và ảnh mặt. Không gọi pushRoom vì lệnh tới liên tục.
     const liveGame = () => {
@@ -214,4 +258,4 @@ if (require.main === module) {
   createServer().server.listen(port, () => console.log(`🎆 Đóm Con Phát Sáng chạy ở http://localhost:${port}`));
 }
 
-module.exports = { createServer, pidOf };
+module.exports = { createServer, pidOf, VERSION };

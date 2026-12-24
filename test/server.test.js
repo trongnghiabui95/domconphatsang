@@ -173,3 +173,53 @@ test('dữ liệu lạ không tạo phòng ma; spam bị chặn; mã phòng cũ 
     await stop(a);
   }
 });
+
+test('trang mở từ bản cũ được nhắc tải lại, bản đúng thì không, và không nhắc mãi', async () => {
+  const { VERSION } = require('../server');
+  const { server } = createServer();
+  await new Promise((r) => server.listen(0, r));
+  const url = `http://localhost:${server.address().port}`;
+  const told = (k, v) => new Promise((res) => {
+    const s = connect(url, { auth: { key: key(k), v }, transports: ['websocket'], forceNew: true });
+    let hit = false;
+    s.on('reload', () => { hit = true; });
+    s.on('rooms', () => { s.close(); res(hit); });
+  });
+  try {
+    const js = await fetch(`${url}/js/version.js`);
+    assert.match(js.headers.get('cache-control'), /no-store/);
+    assert.ok((await js.text()).includes(VERSION));
+    assert.equal(await told('moi', VERSION), false);
+    const old = [];
+    for (let i = 0; i < 5; i++) old.push(await told('cu', i ? 'ban-cu' : undefined));
+    assert.deepEqual(old, [true, true, true, false, false]);
+  } finally { await new Promise((r) => server.close(r)); }
+});
+
+test('cờ tướng: chỉ khán giả thả được cảm xúc lên bàn, cả phòng cùng thấy', async () => {
+  const { server, rooms } = createServer();
+  await new Promise((r) => server.listen(0, r));
+  const url = `http://localhost:${server.address().port}`;
+  const [a, b, c] = ['cheer-a', 'cheer-b', 'cheer-c'].map((n) => client(url, n));
+  try {
+    const { code } = await a.call('create', { gameId: 'cotuong', name: 'An' });
+    await b.call('join', { code, name: 'Bình' }); await c.call('join', { code, name: 'Duy' });
+    assert.ok((await a.call('start')).ok);
+    const seen = Promise.all([a, b, c].map((s) => new Promise((r) => s.once('cheer', r))));
+    assert.ok((await c.call('cheer', { emoji: '🔥' })).ok);
+    assert.deepEqual(await seen, Array(3).fill({ emoji: '🔥', name: 'Duy', color: 2 }));
+    const ping = new Promise((r) => a.once('boardPing', r));
+    assert.ok((await c.call('boardPing', { r: 9, c: 0 })).ok);
+    assert.deepEqual(await ping, { r: 9, c: 0, name: 'Duy', color: 2 });
+    assert.match((await b.call('boardPing', { r: 1, c: 1 })).error, /khán giả/);
+    for (const bad of [{ r: 10, c: 0 }, { r: 1.5, c: 0 }, { r: '1', c: 0 }, {}]) assert.equal((await c.call('boardPing', bad)).ok, false);
+    for (const p of [a, b]) assert.match((await p.call('cheer', { emoji: '🔥' })).error, /khán giả/);
+    assert.equal((await c.call('cheer', { emoji: '<b>' })).ok, false);
+    const many = await Promise.all(Array.from({ length: 12 }, () => c.call('cheer', { emoji: '👏' })));
+    assert.ok(many.some((r) => !r.ok), 'thả dồn dập thì bị chặn bớt');
+  } finally {
+    for (const s of [a, b, c]) s.close();
+    for (const r of rooms.values()) r.dispose();
+    await new Promise((r) => server.close(r));
+  }
+});

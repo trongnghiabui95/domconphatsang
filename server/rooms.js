@@ -21,6 +21,7 @@ const START_COINS = 1000;
 const BOT_NAMES = ['Đóm Vàng', 'Đóm Xanh', 'Đóm Nhỏ', 'Đóm Lì Xì', 'Đóm Mai', 'Đóm Đào', 'Đóm Bánh Chưng'];
 const MAX_CHAT = 60;
 const FEELS = ['❤️', '😂', '👍', '😮', '😢', '😡']; // cảm xúc thả vào từng tin nhắn
+const COLORS = 12; // số màu tên trong chat; bảng màu nằm ở app.js
 const ROOM_LIMIT = 24; // tổng người trong phòng, kể cả người xem
 const KICK_BAN_MS = 5 * 60_000; // bị mời ra thì 5 phút sau mới vào lại được
 
@@ -38,6 +39,7 @@ class Room {
     this.hostId = null;
     this.chat = [];
     this.chatId = 0;
+    this.colors = new Map(); // pid -> số thứ tự màu, rời phòng rồi vẫn giữ để tin cũ không đổi màu
     this.onChange = onChange;
     this.stream = () => {}; // trò thời gian thực phát thẳng cho cả phòng; index.js gắn vào
     this.createdAt = Date.now();
@@ -80,6 +82,16 @@ class Room {
     if (!old || old.emoji !== emoji) rest.push({ pid, name: this.nameOf(pid), emoji });
     if (rest.length) msg.feels = rest.slice(-MAX_CHAT); else delete msg.feels;
   }
+  // Màu chưa ai trong phòng dùng, tính từ sau màu "after"; hết màu thì mới dùng chung.
+  freeColor(after = -1) {
+    const used = new Set(this.members.map((m) => this.colors.get(m.id)));
+    for (let k = 1; k <= COLORS; k++) { const c = (after + k) % COLORS; if (!used.has(c)) return c; }
+    return (after + 1) % COLORS;
+  }
+  changeColor(pid) {
+    if (!this.member(pid)) throw new Error('Không ở trong phòng');
+    this.colors.set(pid, this.freeColor(this.colors.get(pid)));
+  }
   playing() { return this.game.phase !== 'waiting' && this.game.phase !== 'ended'; }
 
   join(pid, name, avatar, watch = false) {
@@ -99,6 +111,7 @@ class Room {
       const coins = this.bank.has(pid) ? this.bank.get(pid) : START_COINS;
       this.bank.delete(pid);
       m = { id: pid, name: cleanName(name), coins, isBot: false, connected: true, seat: seatFree, avatar };
+      if (!this.colors.has(pid) || this.members.some((o) => this.colors.get(o.id) === this.colors.get(pid))) this.colors.set(pid, this.freeColor());
       this.members.push(m);
       this.log(`${m.name} vào phòng${m.seat ? '' : ' (đang xem)'}`);
     }
@@ -182,6 +195,7 @@ class Room {
     const used = new Set(this.members.map((m) => m.name));
     const name = BOT_NAMES.find((n) => !used.has(n)) || `Đóm ${this.members.length}`;
     const id = `bot-${Math.random().toString(36).slice(2, 9)}`;
+    this.colors.set(id, this.freeColor());
     this.members.push({ id, name, coins: START_COINS, isBot: true, connected: true, seat: true, avatar: '🤖' });
     this.log(`${name} (máy) vào bàn`);
   }
@@ -326,7 +340,7 @@ class Room {
     return {
       code: this.code, rid: this.rid, gameId: this.gameId, meta: this.meta, hostId: this.hostId, you: pid,
       members: this.members.map(({ id, name, coins, isBot, connected, seat, avatar, autoBot }) => ({ id, name, coins, isBot, connected, seat, avatar, autoBot })),
-      chat: this.chat.slice(-40),
+      chat: this.chat.slice(-40), colors: Object.fromEntries(this.colors),
       game: this.game.view(pid),
     };
   }

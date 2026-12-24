@@ -62,7 +62,7 @@
     vo: 'Đấm, đá, đỡ, tung tuyệt chiêu, thắng 2 hiệp ăn hũ',
   };
 
-  const socket = io({ auth: { key: store.key } });
+  const socket = io({ auth: { key: store.key, v: window.APP_VERSION } });
   socket.on('hello', (h) => { myPid = h.pid; });
   let games = [];
   let state = null;
@@ -286,6 +286,7 @@
     patch($('#memberList'), sorted.map((m) => `
       <li data-key="${m.id}" class="${m.id === turn ? 'turn' : ''} ${m.connected ? '' : 'off'}">
         <span class="av">${esc(m.avatar || '✨')}</span>
+        ${m.id === store.pid ? `<button class="hue" data-hue style="--hue:${nameColor(m.id)}" title="Đổi màu chat của bạn" aria-label="Đổi màu chat của bạn"></button>` : `<i class="hue" style="--hue:${nameColor(m.id)}"></i>`}
         <span class="nm">${esc(m.name)}${m.id === store.pid ? ' (bạn)' : ''}</span>
         ${m.id === state.hostId ? '<span class="tag host">Chủ</span>' : ''}
         ${m.isBot ? '<span class="tag">Máy</span>' : m.autoBot ? '<span class="tag">Máy đánh thay</span>' : ''}
@@ -298,10 +299,16 @@
     $('#meBox').innerHTML = me ? `${esc(me.avatar)} ${esc(me.name)} · <span class="coins">${shownCoins(me).toLocaleString('vi-VN')} xu</span>` : '';
   }
   $('#memberList').onclick = (e) => {
+    if (e.target.closest('[data-hue]')) { emit('color', {}); return; }
     const b = e.target.closest('[data-kick]');
     if (b && confirm('Mời người này ra khỏi phòng?')) emit('kick', { pid: b.dataset.kick });
   };
 
+  // Màu tên trong chat: máy chủ phát cho mỗi người một số, màu nào cũng đọc rõ trên nền tối.
+  const NAME_COLORS = ['#ffd166', '#7ee081', '#6ec6ff', '#ff8fa3', '#c9a2ff', '#ffa85c', '#5eead4', '#f9a8f0', '#d6f06a', '#9db8ff', '#ff7f6b', '#b8f0d0'];
+  const colorOf = (n) => NAME_COLORS[n] || '#e8ff6b';
+  const nameColor = (pid) => colorOf(state.colors && state.colors[pid]);
+  const who = (c) => `<span class="who" style="color:${nameColor(c.pid)}">${esc(c.name)}:</span>`;
   const FEELS = ['❤️', '😂', '👍', '😮', '😢', '😡'];
   let lastChat = null;
   let openMsg = null;  // tin đang mở thanh cảm xúc
@@ -310,10 +317,10 @@
 
   function msgHtml(c) {
     const body = c.system ? `✦ ${esc(c.text)}`
-      : c.sticker && ART[c.sticker] ? `<span class="who">${esc(c.name)}:</span><span class="stk-art">${ART[c.sticker]}<em>${CAPTION[c.sticker]}</em></span>`
-      : c.sticker ? `<span class="who">${esc(c.name)}:</span> <span class="stk stk-${c.sticker}">${STICKERS[c.sticker] || ''}</span>`
-      : `<span class="who">${esc(c.name)}:</span> ${esc(c.text)}`;
-    const quote = c.to ? `<button class="quote" data-goto="${c.to.id}">↩ ${c.to.name ? `<b>${esc(c.to.name)}</b> ` : ''}${esc(chatText(c.to))}</button>` : '';
+      : c.sticker && ART[c.sticker] ? `${who(c)}<span class="stk-art">${ART[c.sticker]}<em>${CAPTION[c.sticker]}</em></span>`
+      : c.sticker ? `${who(c)} <span class="stk stk-${c.sticker}">${STICKERS[c.sticker] || ''}</span>`
+      : `${who(c)} ${esc(c.text)}`;
+    const quote = c.to ? `<button class="quote" data-goto="${c.to.id}">↩ ${c.to.name ? `<b style="color:${nameColor(c.to.pid)}">${esc(c.to.name)}</b> ` : ''}${esc(chatText(c.to))}</button>` : '';
     const feels = c.feels || [], open = openMsg === c.id, mine = feels.find((f) => f.pid === store.pid);
     const chips = feels.length ? `<div class="feels">${FEELS.map((e) => [e, feels.filter((f) => f.emoji === e)]).filter(([, l]) => l.length)
       .map(([e, l]) => `<button data-key="${e}" data-feel="${e}" class="${mine && mine.emoji === e ? 'mine' : ''}" title="${esc(l.map((f) => f.name).join(', '))}" aria-label="${e} ${l.length}, ${esc(l.map((f) => f.name).join(', '))}">${e} ${l.length}</button>`).join('')}</div>` : '';
@@ -341,7 +348,7 @@
     replyTo = c ? { code: state.code, id: c.id } : null;
     $('#replyBar').classList.toggle('hidden', !c);
     if (!c) return;
-    $('#replyText').innerHTML = `↩ Trả lời ${c.name ? `<b>${esc(c.name)}</b>: ` : ''}${esc(chatText(c))}`;
+    $('#replyText').innerHTML = `↩ Trả lời ${c.name ? `<b style="color:${nameColor(c.pid)}">${esc(c.name)}</b>: ` : ''}${esc(chatText(c))}`;
     $('#chatInput').focus();
   }
   $('#replyStop').onclick = () => setReply(null);
@@ -388,6 +395,12 @@
     el.style.left = 10 + Math.random() * 80 + 'vw';
     el.addEventListener('animationend', () => el.remove());
     $('#floaters').appendChild(el);
+  });
+
+  for (const ev of ['cheer', 'boardPing']) socket.on(ev, (c) => {
+    if (!state || state.gameId !== 'cotuong') return;
+    window.GameUI.xqCheer($('#gameArea'), state.game, store.pid, { ...c, color: colorOf(c.color) });
+    snd(ev === 'cheer' ? 'pop' : 'hitmark');
   });
 
   let lastPhase = null;

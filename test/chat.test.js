@@ -61,3 +61,21 @@ test('chat: thả cảm xúc và trả lời qua mạng, cả phòng cùng thấ
     await new Promise((r) => server.close(r));
   }
 });
+
+test('chat: mỗi người một màu, đổi được, không trùng người trong phòng, vào lại vẫn màu cũ', () => {
+  const room = new Room('1234', 'caro', () => {});
+  const ids = Array.from({ length: 12 }, (_, i) => `p${i}`);
+  ids.forEach((p) => room.join(p, p, ''));
+  const all = () => ids.map((p) => room.colors.get(p));
+  assert.equal(new Set(all()).size, 12);
+  room.leave('p3'); room.leave('p5');
+  const was = room.colors.get('p0');
+  room.changeColor('p0');
+  assert.notEqual(room.colors.get('p0'), was);
+  assert.equal(new Set(room.members.map((m) => room.colors.get(m.id))).size, 10);
+  room.join('p5', 'p5', '');
+  assert.equal(new Set(room.members.map((m) => room.colors.get(m.id))).size, 11);
+  room.leave('p7'); const keep = room.colors.get('p7'); room.join('p7', 'p7', '');
+  assert.equal(room.colors.get('p7'), keep);
+  assert.equal(room.viewFor('p1').colors.p7, keep);
+});
