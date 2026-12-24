@@ -302,32 +302,85 @@
     if (b && confirm('Mời người này ra khỏi phòng?')) emit('kick', { pid: b.dataset.kick });
   };
 
+  const FEELS = ['❤️', '😂', '👍', '😮', '😢', '😡'];
   let lastChat = null;
+  let openMsg = null;  // tin đang mở thanh cảm xúc
+  let replyTo = null;  // {code, id, name, text}: tin đang trả lời
+  const chatText = (c) => (c.sticker ? `Sticker: ${CAPTION[c.sticker] || STICKERS[c.sticker] || ''}` : c.text || '');
+
+  function msgHtml(c) {
+    const body = c.system ? `✦ ${esc(c.text)}`
+      : c.sticker && ART[c.sticker] ? `<span class="who">${esc(c.name)}:</span><span class="stk-art">${ART[c.sticker]}<em>${CAPTION[c.sticker]}</em></span>`
+      : c.sticker ? `<span class="who">${esc(c.name)}:</span> <span class="stk stk-${c.sticker}">${STICKERS[c.sticker] || ''}</span>`
+      : `<span class="who">${esc(c.name)}:</span> ${esc(c.text)}`;
+    const quote = c.to ? `<button class="quote" data-goto="${c.to.id}">↩ ${c.to.name ? `<b>${esc(c.to.name)}</b> ` : ''}${esc(chatText(c.to))}</button>` : '';
+    const feels = c.feels || [], open = openMsg === c.id, mine = feels.find((f) => f.pid === store.pid);
+    const chips = feels.length ? `<div class="feels">${FEELS.map((e) => [e, feels.filter((f) => f.emoji === e)]).filter(([, l]) => l.length)
+      .map(([e, l]) => `<button data-key="${e}" data-feel="${e}" class="${mine && mine.emoji === e ? 'mine' : ''}" title="${esc(l.map((f) => f.name).join(', '))}" aria-label="${e} ${l.length}, ${esc(l.map((f) => f.name).join(', '))}">${e} ${l.length}</button>`).join('')}</div>` : '';
+    const bar = open ? `<div class="msg-bar">${FEELS.map((e) => `<button data-feel="${e}" class="${mine && mine.emoji === e ? 'mine' : ''}" aria-label="Thả ${e}">${e}</button>`).join('')}<button class="rep" data-reply>↩ Trả lời</button>
+      ${feels.length ? `<small>${feels.map((f) => `${f.emoji} ${esc(f.name)}`).join(' · ')}</small>` : ''}</div>` : '';
+    return `<div data-key="${c.id}" data-msg="${c.id}" class="msg ${open ? 'open' : ''} ${c.to && c.to.pid === store.pid && c.pid !== store.pid ? 'to-me' : ''}">${quote}
+      <div class="line ${c.system ? 'sys' : c.sticker ? 'stk-line' : ''}">${body}</div><button class="more" data-more aria-expanded="${open}" aria-label="Thả cảm xúc hoặc trả lời">☺</button>${chips}${bar}</div>`;
+  }
+
   function renderChat() {
     const log = $('#chatLog');
+    if (replyTo && replyTo.code !== state.code) setReply(null);
+    if (openMsg !== null && !state.chat.some((c) => c.id === openMsg)) openMsg = null;
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-    const newest = state.chat.length ? state.chat[state.chat.length - 1].t : 0;
-    if (log.dataset.at === `${state.code}.${newest}.${state.chat.length}`) return;
-    log.dataset.at = `${state.code}.${newest}.${state.chat.length}`;
-    patch(log, state.chat.map((c) => c.system
-      ? `<div data-key="${c.t}" class="sys">✦ ${esc(c.text)}</div>`
-      : c.sticker && ART[c.sticker] ? `<div data-key="${c.t}" class="stk-line"><span class="who">${esc(c.name)}:</span><span class="stk-art">${ART[c.sticker]}<em>${CAPTION[c.sticker]}</em></span></div>`
-      : c.sticker ? `<div data-key="${c.t}" class="stk-line"><span class="who">${esc(c.name)}:</span> <span class="stk stk-${c.sticker}">${STICKERS[c.sticker] || ''}</span></div>`
-      : `<div data-key="${c.t}"><span class="who">${esc(c.name)}:</span> ${esc(c.text)}</div>`).join(''));
+    const newest = `${state.code}.${state.chat.length ? state.chat[state.chat.length - 1].id : 0}`;
+    const html = state.chat.map(msgHtml).join('');
+    if (log.said === html) return;
+    log.said = html;
+    patch(log, html);
     if (atBottom || newest !== lastChat) log.scrollTop = log.scrollHeight;
     lastChat = newest;
   }
+
+  function setReply(c) {
+    replyTo = c ? { code: state.code, id: c.id } : null;
+    $('#replyBar').classList.toggle('hidden', !c);
+    if (!c) return;
+    $('#replyText').innerHTML = `↩ Trả lời ${c.name ? `<b>${esc(c.name)}</b>: ` : ''}${esc(chatText(c))}`;
+    $('#chatInput').focus();
+  }
+  $('#replyStop').onclick = () => setReply(null);
+  $('#chatInput').onkeydown = (e) => { if (e.key === 'Escape' && replyTo) setReply(null); };
+
+  $('#chatLog').onclick = (e) => {
+    const row = e.target.closest('[data-msg]');
+    if (!row) return;
+    const id = Number(row.dataset.msg), feel = e.target.closest('[data-feel]'), go = e.target.closest('[data-goto]');
+    if (go) {
+      const src = $('#chatLog').querySelector(`[data-msg="${Number(go.dataset.goto)}"]`);
+      if (!src) { toast('Tin gốc đã trôi mất rồi'); return; }
+      src.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (src.animate) src.animate([{ background: 'rgba(232, 255, 107, .4)' }, { background: 'transparent' }], { duration: 1300 });
+      return;
+    }
+    if (feel) { emit('feel', { id, emoji: feel.dataset.feel }); openMsg = null; }
+    else if (e.target.closest('[data-reply]')) { openMsg = null; setReply(state.chat.find((c) => c.id === id)); }
+    else if (String(window.getSelection())) return; // đang bôi đen để chép chữ
+    else openMsg = openMsg === id ? null : id;
+    renderChat();
+    const bar = $('#chatLog .msg.open');
+    if (bar) bar.scrollIntoView({ block: 'nearest' });
+  };
   $('#stickers').innerHTML = Object.keys(CAPTION).map((k) => `<button class="stk-pick" data-s="${k}" title="${CAPTION[k]}" aria-label="${CAPTION[k]}">${ART[k]}</button>`).join('')
     + Object.entries(STICKERS).filter(([k]) => !ART[k]).map(([k, v]) => `<button class="stk stk-${k}" data-s="${k}">${v}</button>`).join('');
-  $('#stickers').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) emit('sticker', { id: b.dataset.s }); };
+  $('#stickers').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) sendChat('sticker', { id: b.dataset.s }); };
   $('#stkToggle').onclick = () => $('#stickers').classList.toggle('hidden');
   $('#reacts').innerHTML = REACTS.map((r) => `<button data-r="${r}" aria-label="Thả ${r}">${r}</button>`).join('');
   $('#reacts').onclick = (e) => { const b = e.target.closest('[data-r]'); if (b) emit('react', { emoji: b.dataset.r }); };
   $('#chatForm').onsubmit = (e) => {
     e.preventDefault();
     const v = $('#chatInput').value.trim();
-    if (v) emit('chat', { text: v }, () => { $('#chatInput').value = ''; });
+    if (v) sendChat('chat', { text: v }, () => { $('#chatInput').value = ''; });
   };
+  function sendChat(ev, msg, onOk) {
+    const r = replyTo;
+    emit(ev, r ? { ...msg, re: r.id } : msg, () => { if (onOk) onOk(); if (r && replyTo === r) setReply(null); });
+  }
   socket.on('react', ({ emoji, name }) => {
     const el = document.createElement('div');
     el.className = 'floater';
@@ -356,7 +409,7 @@
     if (!prev || prev.code !== s.code) return;
     const a = prev.game, b = s.game;
     const lastChat = s.chat[s.chat.length - 1], prevChat = prev.chat[prev.chat.length - 1];
-    if (lastChat && (!prevChat || lastChat.t !== prevChat.t) && lastChat.sticker) snd('pop');
+    if (lastChat && (!prevChat || lastChat.id !== prevChat.id) && (lastChat.sticker || (lastChat.to && lastChat.to.pid === store.pid && lastChat.pid !== store.pid))) snd('pop');
     if (a.phase !== b.phase && (b.phase === 'playing' || b.phase === 'betting')) snd(s.gameId === 'tienlen' || s.gameId === 'xidach' ? 'deal' : 'click');
     switch (s.gameId) {
       case 'caro': if (JSON.stringify(a.last) !== JSON.stringify(b.last) && b.last) snd('stone'); break;

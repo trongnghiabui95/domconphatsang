@@ -180,6 +180,25 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
 .chat-log { height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 14px; padding-right: 4px; }
 .chat-log .sys { color: var(--muted); font-style: italic; font-size: 13px; }
 .chat-log .who { color: var(--firefly); font-weight: 700; }
+.msg { position: relative; padding: 1px 28px 1px 4px; border-radius: 8px; overflow-wrap: anywhere; cursor: pointer; flex: none; }
+.msg.open { background: rgba(255, 255, 255, .07); }
+.msg.to-me { box-shadow: inset 3px 0 0 var(--gold); padding-left: 9px; }
+@media (hover: hover) { .msg:hover { background: rgba(255, 255, 255, .07); } .msg:not(:hover):not(.open) .more:not(:focus-visible) { opacity: 0; } }
+.msg button { font: inherit; color: inherit; cursor: pointer; }
+.msg .more { position: absolute; top: 0; right: 0; width: 26px; height: 22px; padding: 0; border: 0; background: none; font-size: 15px; line-height: 1; color: var(--muted); }
+.msg .more::after { content: ""; position: absolute; inset: -5px -4px; }
+.msg .quote { display: block; width: 100%; margin: 2px 0 1px; padding: 2px 8px; border: 0; border-left: 3px solid var(--firefly); border-radius: 6px; background: rgba(255, 255, 255, .08); font-size: 12px; color: var(--muted); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feels { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 3px; }
+.feels button { padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(8, 12, 34, .45); font-size: 12px; line-height: 1.5; }
+.feels .mine, .msg-bar .mine { border-color: var(--firefly); background: rgba(232, 255, 107, .2); }
+.msg-bar { display: flex; flex-wrap: wrap; gap: 3px; margin: 4px -24px 4px 0; }
+.msg-bar button { min-width: 34px; height: 34px; padding: 0; border-radius: 10px; border: 1px solid transparent; background: rgba(8, 12, 34, .55); font-size: 18px; line-height: 1; }
+.msg-bar .rep { padding: 0 10px; font-size: 13px; font-weight: 700; color: var(--firefly); }
+.msg-bar small { flex-basis: 100%; color: var(--muted); font-size: 12px; }
+.reply-bar { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 4px 4px 10px; border-left: 3px solid var(--firefly); border-radius: 8px; background: rgba(255, 255, 255, .08); font-size: 13px; }
+.reply-bar.hidden { display: none; }
+.reply-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reply-bar button { flex: none; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
 .chat-form { display: flex; gap: 6px; margin-top: 8px; }
 .chat-form input { flex: 1; }
 .reacts { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
@@ -317,6 +336,15 @@ input:focus { border-color: var(--firefly); box-shadow: 0 0 0 3px var(--firefly-
 .xq-plate.on .xq-clock { color: #1b1b1b; background: var(--firefly); }
 .xq-clock.low { color: #fff !important; background: #d7263d !important; animation: ltPulse .8s infinite; }
 .xq-side { flex: 0 0 250px; background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .1); border-radius: 12px; padding: 10px; }
+.xq-score { flex: none; min-width: 26px; padding: 3px 7px; border-radius: 8px; text-align: center; font-size: 16px; line-height: 1.2; color: #1b1b1b; background: var(--gold); font-variant-numeric: tabular-nums; }
+.xq-mv { flex: none; margin-left: auto; font: 700 14px/1 ui-monospace, "SF Mono", Menlo, monospace; color: var(--firefly); min-width: 32px; text-align: right; }
+.xq-mv + .xq-clock { margin-left: 0; }
+.xq-mv.low { color: #ff7a8a; animation: ltPulse .8s infinite; }
+.xq-tally { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px 8px; align-items: center; margin-bottom: 10px; padding: 7px 8px; border-radius: 10px; background: rgba(255, 255, 255, .06); font-size: 13px; font-weight: 700; }
+.xq-tally span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .xq-tally span:first-child { text-align: right; }
+.xq-tally b { font-size: 20px; line-height: 1.2; color: var(--gold); white-space: nowrap; }
+.xq-tally small { grid-column: 1 / -1; text-align: center; color: var(--muted); font-weight: 400; }
+.tp-chip small { opacity: .75; font-weight: 400; }
 .xq-side h4 { margin: 0 0 6px; color: var(--gold); }
 .xq-moves { margin: 0; padding: 0; list-style: none; max-height: 520px; overflow-y: auto; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
 .xq-moves li { display: grid; grid-template-columns: 26px 1fr 1fr; gap: 4px; }

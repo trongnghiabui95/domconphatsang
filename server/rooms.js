@@ -20,6 +20,7 @@ const GAMES = { caro: Caro, cotuong: Xiangqi, baucua: BauCua, xidach: XiDach, ti
 const START_COINS = 1000;
 const BOT_NAMES = ['Đóm Vàng', 'Đóm Xanh', 'Đóm Nhỏ', 'Đóm Lì Xì', 'Đóm Mai', 'Đóm Đào', 'Đóm Bánh Chưng'];
 const MAX_CHAT = 60;
+const FEELS = ['❤️', '😂', '👍', '😮', '😢', '😡']; // cảm xúc thả vào từng tin nhắn
 const ROOM_LIMIT = 24; // tổng người trong phòng, kể cả người xem
 const KICK_BAN_MS = 5 * 60_000; // bị mời ra thì 5 phút sau mới vào lại được
 
@@ -36,6 +37,7 @@ class Room {
     this.members = []; // {id, name, coins, isBot, connected, seat:boolean, avatar}
     this.hostId = null;
     this.chat = [];
+    this.chatId = 0;
     this.onChange = onChange;
     this.stream = () => {}; // trò thời gian thực phát thẳng cho cả phòng; index.js gắn vào
     this.createdAt = Date.now();
@@ -61,9 +63,22 @@ class Room {
     return amt;
   }
   log(text) { this.pushChat({ system: true, text }); }
-  pushChat(msg) {
-    this.chat.push({ ...msg, t: Date.now() });
+  // replyTo: mã tin được trả lời. Chép sẵn một đoạn trích, tin gốc trôi mất vẫn đọc được.
+  pushChat(msg, replyTo) {
+    const src = replyTo === undefined ? null : this.chat.find((c) => c.id === replyTo);
+    const to = src && { id: src.id, pid: src.pid, name: src.name, text: src.text && [...src.text].slice(0, 80).join(''), sticker: src.sticker };
+    this.chat.push({ ...msg, ...(to ? { to } : {}), id: ++this.chatId, t: Date.now() });
     if (this.chat.length > MAX_CHAT) this.chat.shift();
+  }
+  // Mỗi người một cảm xúc cho mỗi tin: bấm lại thì gỡ, bấm cái khác thì đổi.
+  feel(pid, id, emoji) {
+    if (!FEELS.includes(emoji)) throw new Error('Không có cảm xúc này');
+    if (!this.member(pid)) throw new Error('Không ở trong phòng');
+    const msg = this.chat.find((c) => c.id === id);
+    if (!msg) throw new Error('Tin nhắn này đã trôi mất rồi');
+    const list = msg.feels || [], old = list.find((f) => f.pid === pid), rest = list.filter((f) => f !== old);
+    if (!old || old.emoji !== emoji) rest.push({ pid, name: this.nameOf(pid), emoji });
+    if (rest.length) msg.feels = rest.slice(-MAX_CHAT); else delete msg.feels;
   }
   playing() { return this.game.phase !== 'waiting' && this.game.phase !== 'ended'; }
 

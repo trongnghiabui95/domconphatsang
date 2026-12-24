@@ -106,11 +106,12 @@
   const XQ_LV_NOTE = { de: 'nghĩ 2 nước, hay đi lỏng', vua: 'tính 4 nước, biết khai cuộc', kho: 'tính sâu 7–9 nước, biết khai cuộc' };
   function xqLevelBar(g, ctx) {
     if (!g.levels || g.phase === 'playing') return '';
-    const host = ctx.isHost;
+    const host = ctx.isHost, me = ctx.member(ctx.me), pick = host || !!(me && me.seat);
+    const clocks = g.clocks || [], cur = clocks.find((k) => k.minutes === g.minutes);
     return `<div class="tp-bar xq-lv"><div class="tp-head"><b>Độ khó Đóm máy</b><span class="muted">${esc(XQ_LV_NOTE[g.level] || '')}</span></div>
       <div class="tp-chips">${Object.entries(g.levels).map(([k, n]) => `<button class="tp-chip ${g.level === k ? 'on' : ''}" data-lv="${k}" ${host ? '' : 'disabled'}>${k === 'kho' ? '🔥 ' : ''}${esc(n)}</button>`).join('')}</div>
-      <div class="tp-head" style="margin-top:8px"><b>⏱️ Đồng hồ mỗi bên</b><span class="muted">${g.minutes ? `mỗi nước cộng ${g.increment / 1000} giây, hết giờ là thua` : 'đánh thong thả'}</span></div>
-      <div class="tp-chips">${(g.clocks || []).map((m) => `<button class="tp-chip ${g.minutes === m ? 'on' : ''}" data-clk="${m}" ${host ? '' : 'disabled'}>${m ? `${m} phút` : 'Không giới hạn'}</button>`).join('')}</div></div>`;
+      ${cur ? `<div class="tp-head" style="margin-top:8px"><b>⏱️ Chọn loại giờ</b><span class="muted">${cur.minutes ? `mỗi bên tổng ${cur.minutes} phút, mỗi nước tối đa ${cur.move} giây, quá giờ là thua` : 'đánh thong thả'}</span></div>
+      <div class="tp-chips">${clocks.map((k) => `<button class="tp-chip ${g.minutes === k.minutes ? 'on' : ''}" data-clk="${k.minutes}" ${pick ? '' : 'disabled'}>${k.minutes ? `${k.minutes} phút <small>· ${k.move}s/nước</small>` : 'Không giới hạn'}</button>`).join('')}</div>` : ''}</div>`;
   }
   function xqLevelClick(e, ctx) {
     const b = e.target.closest('[data-lv],[data-clk]');
@@ -170,7 +171,7 @@
     }
     if (g.phase === 'ended' && g.winner && L.xqEndShown !== g.ply) { L.xqEndShown = g.ply; L.xqShout = { at: now, ply: g.ply, end: true }; }
     if (L.xqShout && L.xqShout.ply === g.ply && now - L.xqShout.at < SHOUT_MS * (L.xqShout.end ? 1.7 : 1)) {
-      html += `<div class="xq-shout ${L.xqShout.end ? 'end' : ''}" data-key="s${g.ply}${L.xqShout.end ? 'e' : ''}">${!L.xqShout.end ? 'CHIẾU!' : /bí/.test(g.result) ? 'CHIẾU BÍ!' : /giờ/.test(g.result) ? 'HẾT GIỜ!' : 'HẾT VÁN'}</div>`;
+      html += `<div class="xq-shout ${L.xqShout.end ? 'end' : ''}" data-key="s${g.ply}${L.xqShout.end ? 'e' : ''}">${!L.xqShout.end ? 'CHIẾU!' : /bí/.test(g.result) ? 'CHIẾU BÍ!' : /giờ|giây/.test(g.result) ? 'HẾT GIỜ!' : 'HẾT VÁN'}</div>`;
     }
 
     ctx.status(g.phase === 'ended' ? `<b>${esc(g.result)}</b>`
@@ -178,10 +179,13 @@
 
     // Bảng tên + đồng hồ + quân đã ăn được của mỗi bên.
     const capsBy = (col) => g.captured.filter((q) => q.c !== col).map((q) => `<i class="cap-${q.c}">${XQ[q.c][q.t]}</i>`).join('');
+    const score = g.score || {}, [sa, sb] = score.ids || g.players; // thứ tự cố định dù đổi quân mỗi ván
     const plate = (pid, col) => `<div class="xq-plate ${g.turnColor === col && g.phase === 'playing' ? 'on' : ''} ${col}">
         <span class="xq-dot ${col}">${col === 'r' ? '帥' : '將'}</span>
         <span class="nm">${esc(ctx.name(pid))}${pid === ctx.me ? ' (bạn)' : ''}</span>
+        <b class="xq-score" title="Số ván đã thắng" aria-label="Đã thắng ${score[pid] || 0} ván">${score[pid] || 0}</b>
         <span class="xq-caps">${capsBy(col)}</span>
+        ${g.moveLeft != null && g.turnColor === col ? `<span class="xq-mv" title="Thời gian còn lại cho nước này">${Math.ceil(g.moveLeft / 1000)}s</span>` : ''}
         ${g.timeLeft ? `<span class="xq-clock" data-col="${col}">${mmss(g.timeLeft[col])}</span>` : ''}
       </div>`;
     const top = flip ? plate(red, 'r') : plate(black, 'b');
@@ -194,7 +198,7 @@
           ${bottom}
           ${g.phase === 'playing' && (g.players || []).includes(ctx.me) ? '<div class="actions"><button class="btn ghost small" data-resign>Xin thua</button></div>' : ''}
         </div>
-        <div class="xq-side"><h4>Biên bản</h4><ol class="xq-moves">${moves || '<li class="muted none">Chưa đi nước nào</li>'}</ol></div>
+        <div class="xq-side"><div class="xq-tally"><span>${esc(ctx.name(sa))}</span><b>${score[sa] || 0} – ${score[sb] || 0}</b><span>${esc(ctx.name(sb))}</span>${score.draws ? `<small>Hòa ${score.draws}</small>` : ''}</div><h4>Biên bản</h4><ol class="xq-moves">${moves || '<li class="muted none">Chưa đi nước nào</li>'}</ol></div>
       </div>`);
     const ml = area.querySelector('.xq-moves');
     if (ml && L.xqListed !== g.moves.length) { L.xqListed = g.moves.length; ml.scrollTop = ml.scrollHeight; }
@@ -209,8 +213,10 @@
         const left = Math.max(0, base[col] - (Date.now() - t0));
         el.textContent = mmss(left);
         el.classList.toggle('low', left < 30000);
-        const sec = Math.ceil(left / 1000);
-        if (left < 10000 && myTurn && sec !== lastSec && left > 0) window.Sound && window.Sound.play('click');
+        const mv = area.querySelector('.xq-mv'), step = Math.max(0, g.moveLeft - (Date.now() - t0)), near = Math.min(left, step);
+        if (mv) { mv.textContent = `${Math.ceil(step / 1000)}s`; mv.classList.toggle('low', step < 10000); }
+        const sec = Math.ceil(near / 1000);
+        if (near < 10000 && myTurn && sec !== lastSec && near > 0) window.Sound && window.Sound.play('click');
         lastSec = sec;
       };
       tick();

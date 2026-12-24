@@ -81,7 +81,7 @@ test('ghi nước đi kiểu Việt', () => {
   assert.equal(xq.notation(b, [8, 4, 8, 3]), 'Xe sau bình 6');
 });
 
-test('đồng hồ: hết giờ thì thua, mỗi nước cộng giờ', () => {
+test('đồng hồ: hết tổng giờ thì thua', () => {
   const members = [{ id: 'a', name: 'A', coins: 500, seat: true }, { id: 'b', name: 'B', coins: 500, seat: true }];
   const room = { hostId: 'a', seats: () => members, nameOf: (id) => id, transfer() {}, log() {} };
   const g = new xq.Xiangqi(room);
@@ -89,11 +89,66 @@ test('đồng hồ: hết giờ thì thua, mỗi nước cộng giờ', () => {
   g.start();
   assert.equal(g.timeLeft().r, 300000);
   g.handle('a', { type: 'move', fr: 7, fc: 7, tr: 7, tc: 4 });
-  assert.ok(g.clock.r > 300000 && g.clock.r <= 303000);
+  assert.ok(g.clock.r > 299000 && g.clock.r <= 300000);
   assert.equal(g.moves === undefined, true);
   assert.equal(g.view('a').moves[0].text, 'Pháo 2 bình 5');
-  g.turnStart -= 400000; // đen ngồi quá giờ
+  g.clock.b = 10000; g.turnStart -= 11000; // đen hết tổng giờ
   g.tick();
   assert.equal(g.phase, 'ended');
   assert.equal(g.winner, 'a');
+});
+
+const duel = () => {
+  const members = ['a', 'b', 'c'].map((id) => ({ id, name: id.toUpperCase(), coins: 500, seat: id !== 'c' }));
+  const said = [];
+  const room = { hostId: 'a', seats: () => members.filter((m) => m.seat), nameOf: (id) => id.toUpperCase(), transfer() {}, log: (t) => said.push(t) };
+  return { g: new xq.Xiangqi(room), members, said };
+};
+
+test('đồng hồ: mỗi nước có hạn riêng theo tổng giờ, nghĩ quá thì thua dù còn tổng giờ', () => {
+  for (const [minutes, sec] of [[5, 30], [10, 60], [15, 90]]) {
+    const { g, said } = duel();
+    g.handle('b', { type: 'clock', minutes }); // người ngồi bàn nào cũng chọn được
+    g.start();
+    assert.ok(Math.abs(g.moveLeft() - sec * 1000) < 50);
+    g.turnStart -= (sec - 1) * 1000; g.tick();
+    assert.equal(g.phase, 'playing');
+    assert.ok(g.tickDelay() <= 1100);
+    g.handle('a', { type: 'move', fr: 7, fc: 7, tr: 7, tc: 4 });
+    assert.ok(g.moveLeft() > sec * 1000 - 50, 'sang lượt thì tính lại');
+    g.turnStart -= sec * 1000; g.tick();
+    assert.equal(g.winner, 'a');
+    assert.ok(said.some((t) => t.includes(`quá ${sec} giây`)));
+  }
+  const { g } = duel();
+  assert.throws(() => g.handle('c', { type: 'clock', minutes: 5 }), /ngồi bàn/);
+  g.handle('a', { type: 'clock', minutes: 0 }); g.start();
+  assert.equal(g.moveLeft(), null); assert.equal(g.tickDelay(), 0);
+});
+
+test('cờ tướng: tỷ số cộng dồn qua các ván, đổi người thì tính cặp khác, gặp lại thì nối tiếp', () => {
+  const { g, members, said } = duel();
+  for (const loser of ['b', 'b', 'a']) { g.start(); g.handle(loser, { type: 'resign' }); }
+  assert.deepEqual(g.view('c').score, { a: 2, b: 1, draws: 0, ids: ['a', 'b'] });
+  assert.match(said.at(-1), /^Tỷ số: A 2 – 1 B$/);
+  g.start(); g.finish(null, 'Hòa cờ');
+  assert.equal(g.score().draws, 1);
+  members[1].seat = false; members[2].seat = true; g.start();
+  assert.deepEqual(g.score(), { a: 0, c: 0, draws: 0, ids: g.players });
+  g.handle('a', { type: 'resign' });
+  members[1].seat = true; members[2].seat = false; g.start();
+  assert.equal(g.score().a, 2);
+});
+
+test('cờ tướng: xin thua rồi chơi ván mới thì hẹn giờ tính lại từ đầu', async () => {
+  const { Room } = require('../server/rooms');
+  const room = new Room('1234', 'cotuong', () => {});
+  room.join('a', 'A', ''); room.join('b', 'B', '');
+  room.action('a', { type: 'clock', minutes: 15 }); room.start('a');
+  room.action('a', { type: 'resign' });
+  room.game.minutes = 0.01; room.start('a'); // hạn mỗi nước 60 ms
+  await new Promise((r) => setTimeout(r, 400));
+  assert.equal(room.game.phase, 'ended');
+  assert.match(room.game.result, /một nước/);
+  room.dispose();
 });

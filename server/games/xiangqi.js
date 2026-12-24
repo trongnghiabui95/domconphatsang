@@ -223,13 +223,14 @@ function notation(b, m) {
   return `${name} ${fwd > 0 ? 'tiến' : 'thoái'} ${diag ? file(tc) : Math.abs(fwd)}`;
 }
 
-// Đồng hồ: chủ bàn chọn số phút mỗi bên (0 = không giới hạn), mỗi nước cộng thêm vài giây.
-const CLOCKS = [0, 5, 10, 15];
-const INCREMENT = 3000;
+// Đồng hồ: người chơi chọn tổng số phút mỗi bên (0 = không giới hạn). Mỗi nước cũng có hạn riêng,
+// bằng một phần mười tổng giờ: 5 phút thì 30 giây, 10 phút thì 60 giây, 15 phút thì 90 giây.
+const CLOCKS = [5, 10, 15, 0];
+const moveLimit = (minutes) => minutes * 6000;
 
 class Xiangqi {
   static meta = { id: 'cotuong', name: 'Cờ Tướng', minPlayers: 2, maxPlayers: 2, bots: true, icon: '帥' };
-  constructor(room) { this.room = room; this.phase = 'waiting'; this.level = 'kho'; this.minutes = 10; }
+  constructor(room) { this.room = room; this.phase = 'waiting'; this.level = 'kho'; this.minutes = 10; this.scores = new Map(); }
 
   start() {
     this.players = this.room.seats().map((p) => p.id); // [đỏ, đen]
@@ -245,6 +246,7 @@ class Xiangqi {
     this.legal = legalMoves(this.board, this.turn);
     this.check = false;
     this.clock = this.minutes ? { r: this.minutes * 60000, b: this.minutes * 60000 } : null;
+    this.limitOf = this.minutes;
     this.turnStart = Date.now();
   }
 
@@ -256,17 +258,31 @@ class Xiangqi {
     return t;
   }
 
+  // Thời gian còn lại cho nước đang nghĩ.
+  moveLeft() {
+    if (!this.clock || this.phase !== 'playing') return null;
+    return Math.max(0, moveLimit(this.limitOf) - (Date.now() - this.turnStart));
+  }
+
+  // Tỷ số giữa đúng hai người đang ngồi, giữ tới khi phòng đóng. Đổi người thì tính cặp mới, cặp cũ gặp lại thì nối tiếp.
+  score() {
+    const key = [...this.players].sort().join('|');
+    if (!this.scores.has(key)) this.scores.set(key, { ...Object.fromEntries(this.players.map((p) => [p, 0])), draws: 0, ids: [...this.players] });
+    return this.scores.get(key);
+  }
+
   tickDelay() {
     if (this.phase !== 'playing' || !this.clock) return 0;
-    return Math.max(100, this.timeLeft()[this.turn] + 50);
+    return Math.max(100, Math.min(this.timeLeft()[this.turn], this.moveLeft()) + 50);
   }
 
   tick() {
     if (this.phase !== 'playing' || !this.clock) return;
-    if (this.timeLeft()[this.turn] > 0) return;
-    this.clock[this.turn] = 0;
+    const total = this.timeLeft()[this.turn];
+    if (total > 0 && this.moveLeft() > 0) return;
+    this.clock[this.turn] = total;
     const loser = this.turnPlayer();
-    this.finish(this.players[this.turn === 'r' ? 1 : 0], `${this.room.nameOf(loser)} hết giờ, thua ván!`);
+    this.finish(this.players[this.turn === 'r' ? 1 : 0], `${this.room.nameOf(loser)} ${total > 0 ? `nghĩ quá ${moveLimit(this.limitOf) / 1000} giây một nước` : 'hết giờ'}, thua ván!`);
   }
 
   colorOf(pid) { const i = this.players.indexOf(pid); return i === 0 ? 'r' : i === 1 ? 'b' : null; }
@@ -288,8 +304,8 @@ class Xiangqi {
     if (!this.legal.some((x) => x.every((v, i) => v === m[i]))) throw new Error('Nước đi không hợp lệ');
     if (this.clock) {
       const left = this.timeLeft()[col];
-      if (left <= 0) { this.tick(); return; }
-      this.clock[col] = left + INCREMENT;
+      if (left <= 0 || this.moveLeft() <= 0) { this.tick(); return; }
+      this.clock[col] = left;
       this.turnStart = Date.now();
       this.tickNow = true;
     }
@@ -312,15 +328,19 @@ class Xiangqi {
     this.winner = winnerId;
     this.result = msg;
     if (winnerId) this.room.transfer(this.players.find((p) => p !== winnerId), winnerId, 100);
+    this.tickNow = true; // bỏ hẹn giờ của ván này, kẻo ván sau dùng nhầm
+    const s = this.score(), [a, b] = s.ids;
+    if (winnerId) s[winnerId] += 1; else s.draws += 1;
     this.room.log(msg);
+    this.room.log(`Tỷ số: ${this.room.nameOf(a)} ${s[a]} – ${s[b]} ${this.room.nameOf(b)}${s.draws ? `, hòa ${s.draws}` : ''}`);
   }
 
   setClock(pid, minutes) {
-    if (pid !== this.room.hostId) throw new Error('Chỉ chủ phòng chọn giờ');
+    if (pid !== this.room.hostId && !this.room.seats().some((m) => m.id === pid)) throw new Error('Chỉ người ngồi bàn được chọn giờ');
     minutes = Number(minutes);
     if (!CLOCKS.includes(minutes)) throw new Error('Giờ không hợp lệ');
     this.minutes = minutes;
-    this.room.log(minutes ? `Cờ tướng: mỗi bên ${minutes} phút, mỗi nước cộng ${INCREMENT / 1000} giây` : 'Cờ tướng: không giới hạn giờ');
+    this.room.log(minutes ? `${this.room.nameOf(pid)} chọn cờ ${minutes} phút: mỗi bên tổng ${minutes} phút, mỗi nước tối đa ${moveLimit(minutes) / 1000} giây` : 'Cờ tướng: không giới hạn giờ');
   }
 
   setLevel(pid, level) {
@@ -357,8 +377,8 @@ class Xiangqi {
       phase: this.phase, board: this.board, players: this.players, turn: this.turnPlayer(),
       turnColor: this.turn, last: this.last, check: this.check, winner: this.winner, result: this.result,
       legal: mine ? this.legal : [], level: this.level,
-      minutes: this.minutes, clocks: CLOCKS, increment: INCREMENT,
-      timeLeft: this.timeLeft ? this.timeLeft() : null,
+      minutes: this.minutes, clocks: CLOCKS.map((m) => ({ minutes: m, move: moveLimit(m) / 1000 })),
+      timeLeft: this.timeLeft(), moveLeft: this.moveLeft(), score: this.players ? this.score() : null,
       moves: (this.history || []).map((h) => ({ text: h.text, c: h.c })),
       captured: (this.history || []).filter((h) => h.cap).map((h) => h.cap),
       lastCap: this.history && this.history.length ? this.history[this.history.length - 1].cap : null,

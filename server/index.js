@@ -165,12 +165,13 @@ function createServer() {
     socket.on('chat', roomCmd((room, p) => {
       const text = String(p.text || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 200);
       if (!text) return;
-      room.pushChat({ pid, name: room.nameOf(pid), text });
+      room.pushChat({ pid, name: room.nameOf(pid), text }, p.re);
     }, 'chat'));
     socket.on('sticker', roomCmd((room, p) => {
       if (!STICKERS.includes(p.id)) throw new Error('Không có sticker này');
-      room.pushChat({ pid, name: room.nameOf(pid), sticker: p.id });
+      room.pushChat({ pid, name: room.nameOf(pid), sticker: p.id }, p.re);
     }, 'chat'));
+    socket.on('feel', roomCmd((room, p) => room.feel(pid, p.id, p.emoji)));
     socket.on('react', handler(({ emoji }) => {
       const room = currentRoom();
       const allowed = ['🎄', '🎅', '❄️', '🎁', '🧧', '🌸', '🎆', '🔥', '😂', '👏', '✨', '🐉'];
