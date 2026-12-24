@@ -103,6 +103,15 @@
   const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người', tracnghiem: '1–10 người', duxuan: '2–4 người', ran: '1–10 người', sung: '1–10 người', huc: '1–10 người', bom: '1–8 người', vo: '1–2 người' };
   let allRooms = [];
   let lobbyGame = null;
+  // Tuyết rơi ở trang chủ Noel: hạt to rơi nhanh hơn hạt nhỏ cho có xa gần, điện thoại ít hạt hơn
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const flakes = window.innerWidth <= 640 ? 24 : 44;
+  $('#snow').innerHTML = Array.from({ length: flakes }, (_, i) => {
+    const near = Math.random() ** 2;
+    const t = 15 - near * 7;
+    return `<i style="--x:${((i + Math.random()) / flakes * 100).toFixed(1)}%;--s:${(4 + near * 9).toFixed(1)}px;--o:${(0.55 + near * 0.4).toFixed(2)};--t:${t.toFixed(1)}s;--l:${rnd(2.2, 4).toFixed(1)}s;--d:-${rnd(0, t).toFixed(1)}s"></i>`;
+  }).join('');
+
   const show = (id) => ['#home', '#lobby', '#room'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
   const roomsOf = (gid) => allRooms.filter((r) => r.gameId === gid).sort((x, y) => x.createdAt - y.createdAt);
 
@@ -111,10 +120,9 @@
       const rs = roomsOf(g.id);
       const people = rs.reduce((t, r) => t + r.players + r.watchers, 0);
       return `
-      <button data-key="${g.id}" class="game-card gc-${g.id}" data-game="${g.id}">
-        <div class="art">${window.gameArt(g.id) || g.icon}</div>
-        <div class="body"><b>${esc(g.name)}</b><small>${GAME_DESC[g.id] || ''}. <span class="seats-n">${PLAYERS[g.id] || ''}</span></small></div>
-        ${rs.length ? `<span class="token" aria-label="Đang có ${rs.length} bàn, ${people} người">${rs.length}<i>bàn</i></span>` : ''}
+      <button data-key="${g.id}" class="game-card gc-${g.id}${rs.length ? ' hot' : ''}" data-game="${g.id}">
+        <div class="art">${window.gameArt(g.id) || `<span class="gi">${esc(g.icon)}</span>`}</div>
+        <div class="body"><b>${esc(g.name)}</b><small>${rs.length ? `<span class="co">${rs.length} bàn, ${people} người</span>` : PLAYERS[g.id] || ''}</small></div>
       </button>`;
     }).join(''));
   }
@@ -127,6 +135,12 @@
   $('#gameGrid').onclick = (e) => {
     const b = e.target.closest('[data-game]');
     if (b && requireName()) openLobby(b.dataset.game);
+  };
+
+  // Vào nhanh từ trang chủ: ngồi vào bàn đông nhất còn ghế, bất kể trò nào.
+  $('#quickHome').onclick = () => {
+    const r = allRooms.filter((x) => x.canSit).sort((x, y) => y.players - x.players)[0];
+    if (r) join(r.code); else if (requireName()) toast('Chưa có bàn nào còn ghế, chọn một trò để mở bàn nhé!');
   };
 
   function openLobby(gid) {
@@ -145,7 +159,7 @@
     const rs = roomsOf(lobbyGame);
     const free = rs.filter((r) => r.canSit).length;
     $('#lobbyStats').textContent = rs.length ? `${rs.length} bàn, ${free} bàn còn ghế trống` : 'Chưa có bàn nào';
-    $('#lobbyHint').textContent = rs.length ? 'Chọn một bàn để ngồi chơi, hoặc vào xem người khác chơi.' : 'Mở bàn đầu tiên, người khác vào là thấy bàn của bạn ngay.';
+    $('#lobbyHint').textContent = (GAME_DESC[g.id] ? `${GAME_DESC[g.id]}. ` : '') + (rs.length ? 'Chọn một bàn để ngồi chơi, hoặc vào xem người khác chơi.' : 'Mở bàn đầu tiên, người khác vào là thấy bàn của bạn ngay.');
     patch($('#tableList'), rs.length ? rs.map((r, i) => `
       <div data-key="${r.code}" class="room-item table-item ${r.playing ? 'is-playing' : ''}">
         <span class="ri">${i + 1}</span>
