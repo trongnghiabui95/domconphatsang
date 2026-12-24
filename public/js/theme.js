@@ -13,7 +13,7 @@
     document.documentElement.dataset.theme = theme;
     document.title = TITLE[theme];
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === 'noel' ? '#0c6b47' : '#cf1f2b';
+    if (meta) meta.content = theme === 'noel' ? '#0f1746' : '#2b0c36';
   }
   apply();
   window.Theme = {

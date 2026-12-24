@@ -56,6 +56,7 @@ server/
     caro.js  xiangqi.js  baucua.js  xidach.js  tienlen.js  phom.js  loto.js  vongquay.js  doangia.js  tracnghiem.js  duxuan.js  ran.js  sung.js  huc.js  bom.js  vo.js  brawl.js  live.js  quizdata.js  quizbank.js  cards.js
 public/
   index.html  css/style.css
+  css/toy.css     Giao diện đồ chơi 3D ban đêm (màu, trang chủ, khung chung), ảnh ở img/toy
   js/effects.js   Đom đóm bay, hoa rơi, pháo hoa
   js/patch.js     Cập nhật khu chơi theo phần thay đổi (không vẽ lại cả bàn), lá bài tự bay sang chỗ mới
   js/games.js     Giao diện caro, cờ tướng, bầu cua, xì dách, tiến lên (games2, 3, 4: phỏm và lô tô; vòng quay, đoán giá, trắc nghiệm; cờ tỷ phú)
@@ -75,7 +76,7 @@ test/             node --test
 
 Trò thời gian thực thì kế thừa `LiveGame` trong `server/games/live.js` (nhịp 20 lần/giây hẹn theo mốc cố định, tiền vào cửa, ảnh mặt), xem `ran.js` và `sung.js`. Trò hỗn chiến đơn giản thì kế thừa `Brawl` (`brawl.js`) và dùng `LiveKit` ở trình duyệt, xem `huc.js`.
 
-Thêm trò mới: viết một class trong `server/games/` có `static meta`, `start()`, `handle(pid, action)`, `view(pid)` (và `botAction(pid)` nếu có máy chơi), đăng ký trong `server/rooms.js`, rồi thêm hàm vẽ trong `public/js/games.js`.
+Thêm trò mới: viết một class trong `server/games/` có `static meta`, `start()`, `handle(pid, action)`, `view(pid)` (và `botAction(pid)` nếu có máy chơi), đăng ký trong `server/rooms.js`, rồi thêm hàm vẽ trong `public/js/games.js`. Hình 3D trên trang chủ: thêm ảnh `public/img/toy/<id>.webp` (440 x 440, nền trong) và ghi id vào `public/js/art.js`; chưa có ảnh thì trang chủ hiện icon của trò.
 
 ## Kiểm thử
 

@@ -111,10 +111,9 @@
       const rs = roomsOf(g.id);
       const people = rs.reduce((t, r) => t + r.players + r.watchers, 0);
       return `
-      <button data-key="${g.id}" class="game-card gc-${g.id}" data-game="${g.id}">
-        <div class="art">${window.gameArt(g.id) || g.icon}</div>
-        <div class="body"><b>${esc(g.name)}</b><small>${GAME_DESC[g.id] || ''}. <span class="seats-n">${PLAYERS[g.id] || ''}</span></small></div>
-        ${rs.length ? `<span class="token" aria-label="Đang có ${rs.length} bàn, ${people} người">${rs.length}<i>bàn</i></span>` : ''}
+      <button data-key="${g.id}" class="game-card gc-${g.id}${rs.length ? ' hot' : ''}" data-game="${g.id}">
+        <div class="art">${window.gameArt(g.id) || `<span class="gi">${esc(g.icon)}</span>`}</div>
+        <div class="body"><b>${esc(g.name)}</b><small>${rs.length ? `<span class="co">${rs.length} bàn, ${people} người</span>` : PLAYERS[g.id] || ''}</small></div>
       </button>`;
     }).join(''));
   }
@@ -127,6 +126,12 @@
   $('#gameGrid').onclick = (e) => {
     const b = e.target.closest('[data-game]');
     if (b && requireName()) openLobby(b.dataset.game);
+  };
+
+  // Vào nhanh từ trang chủ: ngồi vào bàn đông nhất còn ghế, bất kể trò nào.
+  $('#quickHome').onclick = () => {
+    const r = allRooms.filter((x) => x.canSit).sort((x, y) => y.players - x.players)[0];
+    if (r) join(r.code); else if (requireName()) toast('Chưa có bàn nào còn ghế, chọn một trò để mở bàn nhé!');
   };
 
   function openLobby(gid) {
@@ -145,7 +150,7 @@
     const rs = roomsOf(lobbyGame);
     const free = rs.filter((r) => r.canSit).length;
     $('#lobbyStats').textContent = rs.length ? `${rs.length} bàn, ${free} bàn còn ghế trống` : 'Chưa có bàn nào';
-    $('#lobbyHint').textContent = rs.length ? 'Chọn một bàn để ngồi chơi, hoặc vào xem người khác chơi.' : 'Mở bàn đầu tiên, người khác vào là thấy bàn của bạn ngay.';
+    $('#lobbyHint').textContent = (GAME_DESC[g.id] ? `${GAME_DESC[g.id]}. ` : '') + (rs.length ? 'Chọn một bàn để ngồi chơi, hoặc vào xem người khác chơi.' : 'Mở bàn đầu tiên, người khác vào là thấy bàn của bạn ngay.');
     patch($('#tableList'), rs.length ? rs.map((r, i) => `
       <div data-key="${r.code}" class="room-item table-item ${r.playing ? 'is-playing' : ''}">
         <span class="ri">${i + 1}</span>
