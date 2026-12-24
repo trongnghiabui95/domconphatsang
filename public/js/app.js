@@ -103,6 +103,15 @@
   const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người', tracnghiem: '1–10 người', duxuan: '2–4 người', ran: '1–10 người', sung: '1–10 người', huc: '1–10 người', bom: '1–8 người', vo: '1–2 người' };
   let allRooms = [];
   let lobbyGame = null;
+  // Tuyết rơi ở trang chủ Noel: hạt to rơi nhanh hơn hạt nhỏ cho có xa gần, điện thoại ít hạt hơn
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const flakes = window.innerWidth <= 640 ? 24 : 44;
+  $('#snow').innerHTML = Array.from({ length: flakes }, (_, i) => {
+    const near = Math.random() ** 2;
+    const t = 15 - near * 7;
+    return `<i style="--x:${((i + Math.random()) / flakes * 100).toFixed(1)}%;--s:${(4 + near * 9).toFixed(1)}px;--o:${(0.55 + near * 0.4).toFixed(2)};--t:${t.toFixed(1)}s;--l:${rnd(2.2, 4).toFixed(1)}s;--d:-${rnd(0, t).toFixed(1)}s"></i>`;
+  }).join('');
+
   const show = (id) => ['#home', '#lobby', '#room'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
   const roomsOf = (gid) => allRooms.filter((r) => r.gameId === gid).sort((x, y) => x.createdAt - y.createdAt);
 
