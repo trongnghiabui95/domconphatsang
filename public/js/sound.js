@@ -240,11 +240,17 @@
 
   function drawToggles() {
     const box = document.getElementById('soundBox');
+    const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const IC = {
+      theme: svg('<path d="M12 3l5 7h-3l4 6H6l4-6H7zM12 16v5"/>'),
+      music: svg(`<path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>${store.music ? '' : '<path d="M3 3l18 18"/>'}`),
+      sfx: svg(`<path d="M4 10v4h4l5 4V6L8 10z"/>${store.sfx ? '<path d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/>' : '<path d="M17 10l4 4m0-4l-4 4"/>'}`),
+    };
     if (!box) return;
     const noel = window.Theme.isNoel();
-    box.innerHTML = `<button class="snd" data-k="theme" title="${noel ? 'Đổi sang giao diện Tết' : 'Đổi sang giao diện Noel'}" aria-label="${noel ? 'Đổi sang giao diện Tết' : 'Đổi sang giao diện Noel'}">${noel ? '🎄' : '🧧'}</button>`
-      + `<button class="snd ${store.music ? 'on' : ''}" data-k="music" title="Nhạc nền" aria-pressed="${store.music}">${store.music ? '🎵' : '🔇'}</button>`
-      + `<button class="snd ${store.sfx ? 'on' : ''}" data-k="sfx" title="Tiếng động" aria-pressed="${store.sfx}">${store.sfx ? '🔔' : '🔕'}</button>`;
+    box.innerHTML = `<button class="snd" data-k="theme" title="${noel ? 'Đổi sang giao diện Tết' : 'Đổi sang giao diện Noel'}" aria-label="${noel ? 'Đổi sang giao diện Tết' : 'Đổi sang giao diện Noel'}">${IC.theme}</button>`
+      + `<button class="snd ${store.music ? 'on' : ''}" data-k="music" title="Nhạc nền" aria-pressed="${store.music}">${IC.music}</button>`
+      + `<button class="snd ${store.sfx ? 'on' : ''}" data-k="sfx" title="Tiếng động" aria-pressed="${store.sfx}">${IC.sfx}</button>`;
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('#soundBox [data-k]');

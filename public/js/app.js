@@ -50,7 +50,7 @@
     xidach: 'Đấu nhà cái, ngũ linh x2',
     tienlen: 'Chặt heo, đôi thông, tứ quý',
     phom: 'Ăn, bốc, ù, móm, tá lả cả đêm',
-    loto: 'Nhà cái hô số kèm câu vè, kinh!',
+    loto: 'Nhà cái hô số kèm câu vè',
     vongquay: 'Quay vòng, đoán chữ, giải ô chữ',
     doangia: 'Gần nhất mà không vượt giá thì thắng',
     tracnghiem: 'Cả bàn cùng trả lời, đúng và nhanh',
@@ -100,28 +100,6 @@
   $('#avatarPick').onclick = (e) => { const b = e.target.closest('[data-a]'); if (b) { store.avatar = b.dataset.a; drawAvatars(); } };
   drawAvatars();
 
-  const fan = (ids) => `<div class="mini-fan">${ids.map((id, i) => {
-    const rot = (i - (ids.length - 1) / 2) * 14;
-    return window.GameUI.cardHTML(id).replace('class="card', `style="transform:rotate(${rot}deg)" class="card`);
-  }).join('')}</div>`;
-  const GAME_ART = {
-    caro: '<div class="mini-caro"><span class="x">✕</span><span></span><span class="o">◯</span><span></span><span class="x">✕</span><span class="o">◯</span><span></span><span></span><span class="x">✕</span></div>',
-    cotuong: '<div class="mini-xq"><span class="r">帥</span><span class="b">將</span></div>',
-    baucua: '<div class="mini-dice"><span>🦀</span><span>🐟</span><span>🦐</span></div>',
-    xidach: fan(['14h', '13s']),
-    tienlen: fan(['15s', '15c', '15d', '15h']),
-    phom: fan(['7s', '8s', '9s']),
-    loto: '<div class="mini-loto"><span>68</span><span class="b">27</span><span>9</span></div>',
-    vongquay: '<div class="mini-vq"><div class="w"></div><div class="t"><span>T</span><span></span><span>T</span></div></div>',
-    doangia: '<div class="mini-dg"><span>🏷️</span><b>???đ</b></div>',
-    tracnghiem: '<div class="mini-tn"><span class="r">▲</span><span class="b">◆</span><span class="y">●</span><span class="g">■</span></div>',
-    duxuan: '<div class="mini-dx"><span class="a">🏔️</span><span class="b">🏮</span><span class="c">🏝️</span><b>⚄⚂</b></div>',
-    ran: '<div class="mini-ran"><i></i><i></i><i></i><i></i><i></i><b>😎</b></div>',
-    sung: '<div class="mini-sung"><b>😎</b><i></i><i></i><i></i><b>🤠</b></div>',
-    huc: '<div class="mini-huc"><b>😤</b><i>💥</i><b>😵</b></div>',
-    bom: '<div class="mini-bom"><i>🔥</i><b>💣</b><i>🔥</i></div>',
-    vo: '<div class="mini-vo"><b>😠</b><i>👊</i><i>💥</i><b>😫</b></div>',
-  };
   const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người', tracnghiem: '1–10 người', duxuan: '2–4 người', ran: '1–10 người', sung: '1–10 người', huc: '1–10 người', bom: '1–8 người', vo: '1–2 người' };
   let allRooms = [];
   let lobbyGame = null;
@@ -134,9 +112,9 @@
       const people = rs.reduce((t, r) => t + r.players + r.watchers, 0);
       return `
       <button data-key="${g.id}" class="game-card gc-${g.id}" data-game="${g.id}">
-        <div class="art">${GAME_ART[g.id] || g.icon}</div>
-        <div class="body"><b>${esc(g.name)}</b><small>${GAME_DESC[g.id] || ''}</small>
-          <div class="foot2"><span class="pill ${rs.length ? 'live-pill' : ''}">${rs.length ? `● ${rs.length} bàn · ${people} người` : `👥 ${PLAYERS[g.id] || ''}`}</span><span class="go">Xem bàn →</span></div></div>
+        <div class="art">${window.gameArt(g.id) || g.icon}</div>
+        <div class="body"><b>${esc(g.name)}</b><small>${GAME_DESC[g.id] || ''}. <span class="seats-n">${PLAYERS[g.id] || ''}</span></small></div>
+        ${rs.length ? `<span class="token" aria-label="Đang có ${rs.length} bàn, ${people} người">${rs.length}<i>bàn</i></span>` : ''}
       </button>`;
     }).join(''));
   }
@@ -162,17 +140,17 @@
     if (!lobbyGame) return;
     const g = games.find((x) => x.id === lobbyGame);
     if (!g) return;
-    $('#lobbyIcon').textContent = g.icon;
+    $('#lobbyIcon').innerHTML = window.gameArt(g.id) || esc(g.icon);
     $('#lobbyName').textContent = g.name;
     const rs = roomsOf(lobbyGame);
     const free = rs.filter((r) => r.canSit).length;
-    $('#lobbyStats').textContent = rs.length ? `${rs.length} bàn · ${free} bàn còn ghế trống` : 'Chưa có bàn nào';
+    $('#lobbyStats').textContent = rs.length ? `${rs.length} bàn, ${free} bàn còn ghế trống` : 'Chưa có bàn nào';
     $('#lobbyHint').textContent = rs.length ? 'Chọn một bàn để ngồi chơi, hoặc vào xem người khác chơi.' : 'Mở bàn đầu tiên, người khác vào là thấy bàn của bạn ngay.';
     patch($('#tableList'), rs.length ? rs.map((r, i) => `
       <div data-key="${r.code}" class="room-item table-item ${r.playing ? 'is-playing' : ''}">
         <span class="ri">${i + 1}</span>
         <div class="meta">
-          <div class="rt"><b>Bàn ${TABLE_NAMES[i % TABLE_NAMES.length]}${i >= TABLE_NAMES.length ? ' ' + (Math.floor(i / TABLE_NAMES.length) + 1) : ''}</b><span class="rstate">${r.playing ? '● Đang chơi' : '○ Đang chờ người'}</span></div>
+          <div class="rt"><b>Bàn ${TABLE_NAMES[i % TABLE_NAMES.length]}${i >= TABLE_NAMES.length ? ' ' + (Math.floor(i / TABLE_NAMES.length) + 1) : ''}</b><span class="rstate">${r.playing ? 'Đang chơi' : 'Đang chờ người'}</span></div>
           <div class="seats-mini">${Array.from({ length: r.max }, (_, k) => `<span class="${k < r.names.length ? 'on' : ''}">${k < r.names.length ? esc(r.names[k]) : 'Trống'}</span>`).join('')}</div>
           <small>Chủ bàn ${esc(r.host)}${r.watchers ? ` · 👀 ${r.watchers} người xem` : ''}</small>
         </div>
@@ -304,9 +282,9 @@
     if (b && confirm('Mời người này ra khỏi phòng?')) emit('kick', { pid: b.dataset.kick });
   };
 
-  // Màu tên trong chat: máy chủ phát cho mỗi người một số, màu nào cũng đọc rõ trên nền tối.
-  const NAME_COLORS = ['#ffd166', '#7ee081', '#6ec6ff', '#ff8fa3', '#c9a2ff', '#ffa85c', '#5eead4', '#f9a8f0', '#d6f06a', '#9db8ff', '#ff7f6b', '#b8f0d0'];
-  const colorOf = (n) => NAME_COLORS[n] || '#e8ff6b';
+  // Màu tên trong chat: máy chủ phát cho mỗi người một số, màu nào cũng đọc rõ trên giấy trắng.
+  const NAME_COLORS = ['#c2410c', '#0b6b3a', '#1d4ed8', '#be185d', '#6d28d9', '#8a5a00', '#0f6f78', '#a21caf', '#4d6b0f', '#475569', '#b91c1c', '#7a3e1d'];
+  const colorOf = (n) => NAME_COLORS[n] || '#1c2a6b';
   const nameColor = (pid) => colorOf(state.colors && state.colors[pid]);
   const who = (c) => `<span class="who" style="color:${nameColor(c.pid)}">${esc(c.name)}:</span>`;
   const FEELS = ['❤️', '😂', '👍', '😮', '😢', '😡'];
@@ -316,7 +294,7 @@
   const chatText = (c) => (c.sticker ? `Sticker: ${CAPTION[c.sticker] || STICKERS[c.sticker] || ''}` : c.text || '');
 
   function msgHtml(c) {
-    const body = c.system ? `✦ ${esc(c.text)}`
+    const body = c.system ? esc(c.text)
       : c.sticker && ART[c.sticker] ? `${who(c)}<span class="stk-art">${ART[c.sticker]}<em>${CAPTION[c.sticker]}</em></span>`
       : c.sticker ? `${who(c)} <span class="stk stk-${c.sticker}">${STICKERS[c.sticker] || ''}</span>`
       : `${who(c)} ${esc(c.text)}`;
@@ -406,7 +384,7 @@
   let lastPhase = null;
   function render() {
     if (!state) return;
-    $('#roomIcon').textContent = state.meta.icon;
+    if ($('#roomIcon').dataset.g !== state.gameId) { $('#roomIcon').dataset.g = state.gameId; $('#roomIcon').innerHTML = window.gameArt(state.gameId) || esc(state.meta.icon); }
     $('#roomName').textContent = state.meta.name;
     $('#roomCode').textContent = state.code;
     renderControls();

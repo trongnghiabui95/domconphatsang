@@ -101,7 +101,7 @@ test('đồng hồ: hết tổng giờ thì thua', () => {
 const duel = () => {
   const members = ['a', 'b', 'c'].map((id) => ({ id, name: id.toUpperCase(), coins: 500, seat: id !== 'c' }));
   const said = [];
-  const room = { hostId: 'a', seats: () => members.filter((m) => m.seat), nameOf: (id) => id.toUpperCase(), transfer() {}, log: (t) => said.push(t) };
+  const room = { hostId: 'a', seats: () => members.filter((m) => m.seat), member: (id) => members.find((m) => m.id === id), nameOf: (id) => id.toUpperCase(), transfer() {}, log: (t) => said.push(t) };
   return { g: new xq.Xiangqi(room), members, said };
 };
 
@@ -151,4 +151,70 @@ test('cờ tướng: xin thua rồi chơi ván mới thì hẹn giờ tính lạ
   assert.equal(room.game.phase, 'ended');
   assert.match(room.game.result, /một nước/);
   room.dispose();
+});
+
+const mv = (fr, fc, tr, tc) => ({ type: 'move', fr, fc, tr, tc });
+test('cờ tướng: xin đi lại phải được đối thủ đồng ý, lùi đúng thế cờ', () => {
+  const { g } = duel(); g.start();
+  assert.throws(() => g.handle('a', { type: 'ask', what: 'undo' }), /chưa đi nước nào/);
+  const start = JSON.stringify(g.board);
+  g.handle('a', mv(7, 1, 0, 1)); // pháo ăn mã
+  g.handle('a', { type: 'ask', what: 'undo' });
+  assert.throws(() => g.handle('a', { type: 'answer', ok: true }), /Chờ đối thủ/);
+  assert.throws(() => g.handle('c', { type: 'answer', ok: true }), /đang xem/);
+  g.handle('b', { type: 'answer', ok: false });
+  assert.equal(g.history.length, 1);
+  assert.throws(() => g.handle('a', { type: 'ask', what: 'undo' }), /Vừa xin rồi/);
+  g.handle('b', mv(0, 0, 0, 1)); // xe ăn lại pháo
+  g.handle('a', mv(9, 1, 7, 2));
+  g.handle('a', { type: 'ask', what: 'undo' });
+  g.handle('b', { type: 'answer', ok: true }); // chưa đáp trả: lùi một nước
+  assert.equal(g.history.length, 2); assert.equal(g.turnPlayer(), 'a'); assert.deepEqual(g.last, [0, 0, 0, 1]);
+  g.handle('a', { type: 'ask', what: 'undo' }); // đã đáp trả: lùi hai nước
+  g.handle('b', { type: 'answer', ok: true });
+  assert.equal(JSON.stringify(g.board), start); assert.equal(g.last, null); assert.equal(g.turnPlayer(), 'a');
+  g.handle('a', mv(7, 7, 7, 4)); g.handle('a', { type: 'ask', what: 'undo' }); g.handle('b', { type: 'answer', ok: true });
+  g.handle('a', mv(7, 7, 7, 4));
+  assert.throws(() => g.handle('a', { type: 'ask', what: 'undo' }), /3 lần/);
+});
+
+test('cờ tướng: cầu hòa đồng ý thì hòa, không ai mất xu; đi tiếp thì lời xin hết hiệu lực', () => {
+  const { g } = duel(); let paid = 0; g.room.transfer = () => { paid += 1; }; g.start();
+  g.handle('a', mv(7, 7, 7, 4)); g.handle('a', { type: 'ask', what: 'draw' });
+  assert.deepEqual(g.view('b').offer, { type: 'draw', from: 'a' });
+  g.handle('b', mv(0, 1, 2, 2));
+  assert.throws(() => g.handle('b', { type: 'answer', ok: true }), /không còn/);
+  g.handle('b', { type: 'ask', what: 'draw' }); g.handle('b', { type: 'cancelAsk' });
+  assert.equal(g.offer, null);
+  g.handle('a', mv(9, 1, 7, 2)); g.handle('a', { type: 'ask', what: 'draw' }); g.handle('b', { type: 'answer', ok: true });
+  assert.equal(g.phase, 'ended'); assert.equal(g.winner, null); assert.equal(paid, 0);
+  assert.equal(g.score().draws, 1);
+});
+
+test('cờ tướng: đi lại không hoàn giờ đã dùng, hết giờ rồi thì không cứu được', () => {
+  const { g } = duel(); g.minutes = 10; g.start();
+  g.turnStart -= 20000; g.handle('a', mv(7, 7, 7, 4)); g.turnStart -= 5000;
+  g.handle('a', { type: 'ask', what: 'undo' }); g.handle('b', { type: 'answer', ok: true });
+  assert.ok(g.clock.r <= 580000 && g.clock.b <= 595000);
+  g.handle('a', mv(7, 7, 7, 4)); g.handle('a', { type: 'ask', what: 'draw' }); g.turnStart -= 61000;
+  g.handle('b', { type: 'answer', ok: true });
+  assert.equal(g.winner, 'a');
+});
+
+test('cờ tướng: máy đang nghĩ mà bị xin đi lại thì bỏ nước cũ, ván vẫn chạy tiếp', async () => {
+  const { Room } = require('../server/rooms');
+  const old = Room.BOT_DELAY; Room.BOT_DELAY = 5;
+  const room = new Room('1234', 'cotuong', () => {});
+  room.join('a', 'A', ''); room.addBot('a'); room.action('a', { type: 'level', level: 'vua' }); room.start('a');
+  const g = room.game;
+  room.action('a', mv(7, 7, 7, 4));
+  await new Promise((r) => setTimeout(r, 25));
+  room.action('a', { type: 'ask', what: 'undo' });
+  room.action('a', mv(9, 1, 7, 2));
+  for (let i = 0; i < 100 && g.history.length < 2; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(g.history.length, 2); assert.equal(g.turnPlayer(), 'a');
+  assert.deepEqual(g.history[0].m, [9, 1, 7, 2]);
+  room.action('a', { type: 'ask', what: 'draw' });
+  assert.equal(g.phase, 'playing', 'mới vào ván thì máy không nhận hòa');
+  room.dispose(); Room.BOT_DELAY = old;
 });

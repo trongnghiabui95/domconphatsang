@@ -5,21 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Đóm Con Phát Sáng · Sân chơi Tết</title>
   <meta name="description" content="Sân chơi Noel và Tết nhiều người cho Đom Đóm: caro, cờ tướng, bầu cua, xì dách, tiến lên." />
-  <meta name="theme-color" content="#0b1026" />
+  <meta name="theme-color" content="#0c6b47" />
   <link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png" />
   <link rel="apple-touch-icon" href="img/icon-180.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/noel.css" />
+  <link rel="stylesheet" href="css/print.css" />
   <script src="js/theme.js"></script>
 </head>
 <body>
-  <canvas id="fireflies" aria-hidden="true"></canvas>
-  <div class="lights only-noel" aria-hidden="true"></div>
-  <div class="lantern l1" aria-hidden="true"><span><i class="only-tet">福</i><i class="only-noel">★</i></span></div>
-  <div class="lantern l2" aria-hidden="true"><span><i class="only-tet">春</i><i class="only-noel">❄</i></span></div>
-  <div id="petals" aria-hidden="true"></div>
 
   <header class="top">
     <a class="logo" href="./" id="homeLink">
@@ -34,87 +30,25 @@
     <!-- Sảnh -->
     <section id="home" class="screen">
       <div class="hero">
-        <svg class="mai-branch only-tet" viewBox="0 0 320 200" aria-hidden="true">
-          <path d="M320 10 C250 30 210 60 170 70 C130 80 100 110 60 120 M210 52 C200 80 210 110 190 140 M130 82 C140 100 130 130 120 150" stroke="#5a3a22" stroke-width="5" fill="none" stroke-linecap="round"/>
-          <g class="blooms">
-            <g transform="translate(60 120)"><use href="#mai"/></g>
-            <g transform="translate(170 70) scale(.9)"><use href="#mai"/></g>
-            <g transform="translate(190 140) scale(.8)"><use href="#mai"/></g>
-            <g transform="translate(120 150) scale(.7)"><use href="#mai"/></g>
-            <g transform="translate(250 34) scale(.75)"><use href="#mai"/></g>
-            <g transform="translate(100 104) scale(.6)"><use href="#mai"/></g>
-          </g>
-          <defs>
-            <g id="mai">
-              <g fill="#ffd23f" stroke="#e8a500" stroke-width="1">
-                <ellipse cx="0" cy="-9" rx="6" ry="9"/><ellipse cx="0" cy="-9" rx="6" ry="9" transform="rotate(72)"/>
-                <ellipse cx="0" cy="-9" rx="6" ry="9" transform="rotate(144)"/><ellipse cx="0" cy="-9" rx="6" ry="9" transform="rotate(216)"/>
-                <ellipse cx="0" cy="-9" rx="6" ry="9" transform="rotate(288)"/>
-              </g>
-              <circle r="4" fill="#d9480f"/>
-            </g>
-          </defs>
-        </svg>
-        <div class="moon" aria-hidden="true"></div>
-        <svg class="sleigh only-noel" viewBox="0 0 220 60" aria-hidden="true">
-          <defs>
-            <g id="deer"><ellipse cx="16" cy="26" rx="13" ry="6"/><path d="M25 24 L32 11 L36 14 L30 28Z"/><ellipse cx="36" cy="11" rx="6" ry="3.6"/>
-              <path d="M33 9 L30 0 M31 4 L26 1 M34 8 L36 0 M35 4 L40 1 M7 29 L1 40 M11 30 L10 42 M23 30 L30 38 M20 31 L24 42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
-          </defs>
-          <g fill="currentColor"><use href="#deer" x="166" y="2"/><use href="#deer" x="112" y="9"/></g>
-          <circle cx="208.5" cy="13" r="2.6" fill="#ff4d5e"/>
-          <path d="M66 36 C90 40 110 34 124 34 S160 30 178 27" fill="none" stroke="#ffcc4d" stroke-width="1.2"/>
-          <path d="M8 28 C8 48 20 48 34 48 H58 C68 48 70 38 68 30 C60 40 50 36 40 36 C28 36 22 32 18 22 C14 18 8 20 8 28Z" fill="#d7263d" stroke="#ffcc4d" stroke-width="1.5"/>
-          <path d="M8 55 H66 C74 55 76 50 74 46 M20 48 V55 M54 48 V55" fill="none" stroke="#ffcc4d" stroke-width="2" stroke-linecap="round"/>
-          <circle cx="24" cy="22" r="11" fill="#8a5a2c"/>
-          <path d="M40 37 C38 24 44 20 50 20 C57 20 61 27 59 38Z" fill="#e8324a"/><circle cx="50" cy="16" r="6" fill="#ffd9bd"/>
-          <path d="M44 17 C45 27 55 27 56 17 C53 20 47 20 44 17Z" fill="#fff"/><path d="M43 13 C46 3 54 4 57 13Z" fill="#e8324a"/><rect x="42" y="11.5" width="16" height="3.5" rx="1.7" fill="#fff"/><circle cx="43" cy="6" r="2.5" fill="#fff"/><path d="M50 4 L43 6" stroke="#e8324a" stroke-width="3"/>
-        </svg>
-        <svg class="noel-scene only-noel" viewBox="0 0 1200 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-          <defs>
-            <g id="pine"><rect x="-7" y="-22" width="14" height="24" fill="#5a3a22"/>
-              <path d="M0 -190 L38 -128 H22 L54 -78 H32 L70 -18 H-70 L-32 -78 H-54 L-22 -128 H-38Z" fill="#14603f"/>
-              <path d="M0 -190 L38 -128 H22 L54 -78 H32 L70 -18 H12 L0 -190Z" fill="#0d4a30"/>
-              <path d="M0 -190 L18 -160 Q8 -168 0 -160 Q-8 -168 -18 -160Z M-38 -128 L-22 -128 L-32 -112 Q-26 -122 -14 -118 Q0 -112 14 -118 Q26 -122 30 -115 L22 -128 H38 L30 -141 Q18 -128 0 -132 Q-18 -128 -30 -141Z" fill="#f4fbff" opacity=".9"/></g>
-          </defs>
-          <path d="M0 190 Q200 140 420 190 T840 185 T1200 165 V260 H0Z" fill="#cfe6f2" opacity=".35"/>
-          <use href="#pine" transform="translate(255 214) scale(.55)" opacity=".7"/><use href="#pine" transform="translate(950 212) scale(.6)" opacity=".7"/>
-          <g class="big-tree"><use href="#pine" transform="translate(120 236) scale(1.080)"/>
-          <g class="bulbs"><circle cx="100" cy="125" r="5"/><circle cx="138" cy="118" r="5"/><circle cx="90" cy="165" r="6"/><circle cx="128" cy="160" r="6"/><circle cx="160" cy="180" r="6"/><circle cx="75" cy="205" r="6"/><circle cx="118" cy="200" r="6"/><circle cx="165" cy="208" r="6"/></g>
-          <path class="tree-star" d="M120 12 L125 25 L139 26 L128 34 L132 48 L120 40 L108 48 L112 34 L101 26 L115 25Z"/></g>
-          <g class="snowman"><g transform="translate(1085 226)"><circle cy="-28" r="32" fill="#f7fcff"/><circle cy="-76" r="23" fill="#f7fcff"/><path d="M-22 -60 Q0 -48 22 -60 L20 -50 Q0 -40 -20 -50Z M8 -50 L18 -26 L8 -24 L2 -46Z" fill="#d7263d"/>
-            <circle cx="-8" cy="-82" r="2.8"/><circle cx="8" cy="-82" r="2.8"/><path d="M0 -77 L-20 -72 L0 -71Z" fill="#ff8c2e"/><circle cx="-4" cy="-32" r="2.8"/><circle cx="-4" cy="-18" r="2.8"/>
-            <path d="M-20 -94 H20 V-99 H13 V-122 H-13 V-99 H-20Z" fill="#1c2340"/><rect x="-13" y="-105" width="26" height="6" fill="#d7263d"/><path d="M30 -36 L56 -58 M48 -52 L50 -64" stroke="#6b4527" stroke-width="4" stroke-linecap="round"/></g></g>
-          <path d="M0 228 Q180 205 400 232 T800 232 T1200 212 V260 H0Z" fill="#f2faff"/>
-          <g class="gifts" transform="translate(222 217)"><rect x="-20" y="-30" width="40" height="30" rx="3" fill="#d7263d"/><rect x="-4" y="-30" width="8" height="30" fill="#ffcc4d"/><path d="M0 -30 C-16 -46 -20 -30 0 -30 C20 -30 16 -46 0 -30" fill="none" stroke="#ffcc4d" stroke-width="4"/><rect x="26" y="-20" width="26" height="20" rx="3" fill="#2f9e68"/><rect x="36" y="-20" width="6" height="20" fill="#fff"/></g>
-        </svg>
-        <p class="kicker only-tet"><span>🧧</span> Xuân Đinh Mùi 2027 <span>🧧</span></p>
-        <p class="kicker only-noel"><span>🎄</span> Giáng Sinh an lành <span>🎄</span></p>
-        <h1><span class="h-small">Sân chơi <span class="only-tet">Tết</span><span class="only-noel">Noel</span> của</span><span class="h-big">Đom Đóm</span></h1>
-        <p class="sub">Rủ cả nhà vào chung một phòng, chơi ngay trên điện thoại. Mỗi người được <span class="only-tet">lì xì</span><span class="only-noel">Ông già Noel tặng</span> <b>1.000 xu</b> ảo.</p>
+        <div>
+          <h1>Sân chơi <span class="only-tet">Tết</span><span class="only-noel">Noel</span> của Đom Đóm</h1>
+          <p class="sub">Rủ cả nhà vào chung một phòng, chơi ngay trên điện thoại. Ai vào cũng có sẵn 1.000 xu ảo.</p>
+          <div class="panel profile">
+            <div class="avatar-big" id="avatarBig" aria-hidden="true">✨</div>
+            <label class="grow">Tên của bạn
+              <input id="nameInput" maxlength="20" placeholder="Ví dụ: Đóm Nhỏ" autocomplete="nickname" />
+            </label>
+            <div class="avatars" id="avatarPick" role="radiogroup" aria-label="Chọn hình đại diện"></div>
+          </div>
+        </div>
         <button class="sky" id="sky" aria-label="Chòm sao J97">
           <svg viewBox="0 0 252 120" aria-hidden="true"><g class="ln"><polyline points="22,24 44,24 66,24"/><polyline points="44,24 44,62 42,92 30,104 16,96"/><polyline points="118,24 140,18 154,36 140,56 116,52 108,36 118,24"/><polyline points="154,36 150,74 138,104"/><polyline points="186,22 212,22 236,22"/><polyline points="236,22 216,62 200,104"/></g><circle class="st" cx="22" cy="24" r="2.4" style="animation-delay:0.0s"/><circle class="st" cx="44" cy="24" r="3.6" style="animation-delay:0.4s"/><circle class="st" cx="66" cy="24" r="2.4" style="animation-delay:0.7s"/><circle class="st" cx="44" cy="62" r="2.4" style="animation-delay:1.1s"/><circle class="st" cx="42" cy="92" r="2.4" style="animation-delay:1.5s"/><circle class="st" cx="30" cy="104" r="2.4" style="animation-delay:1.9s"/><circle class="st" cx="16" cy="96" r="3.6" style="animation-delay:2.2s"/><circle class="st" cx="118" cy="24" r="2.4" style="animation-delay:2.6s"/><circle class="st" cx="140" cy="18" r="3.6" style="animation-delay:0.4s"/><circle class="st" cx="154" cy="36" r="2.4" style="animation-delay:0.7s"/><circle class="st" cx="140" cy="56" r="2.4" style="animation-delay:1.1s"/><circle class="st" cx="116" cy="52" r="2.4" style="animation-delay:1.5s"/><circle class="st" cx="108" cy="36" r="2.4" style="animation-delay:1.8s"/><circle class="st" cx="150" cy="74" r="2.4" style="animation-delay:2.2s"/><circle class="st" cx="138" cy="104" r="3.6" style="animation-delay:2.6s"/><circle class="st" cx="186" cy="22" r="2.4" style="animation-delay:0.3s"/><circle class="st" cx="212" cy="22" r="2.4" style="animation-delay:0.7s"/><circle class="st" cx="236" cy="22" r="3.6" style="animation-delay:1.1s"/><circle class="st" cx="216" cy="62" r="2.4" style="animation-delay:1.5s"/><circle class="st" cx="200" cy="104" r="3.6" style="animation-delay:1.8s"/></svg>
-          <span class="sky-cap">“Nhìn lên bầu trời, vì tinh tú mang tên J97” ⭐</span>
+          <span class="sky-cap">Nhìn lên bầu trời, vì tinh tú mang tên J97</span>
           <span class="shoot" aria-hidden="true"></span>
         </button>
-        <ol class="steps" aria-label="Cách chơi chung">
-          <li><i>1</i><span>Nhập tên,<br>chọn trò</span></li>
-          <li><i>2</i><span>Chọn bàn<br>còn ghế trống</span></li>
-          <li><i>3</i><span>Cả nhà<br>chơi chung</span></li>
-        </ol>
       </div>
 
-      <div class="home-grid">
-        <div class="panel profile">
-          <div class="avatar-big" id="avatarBig" aria-hidden="true">✨</div>
-          <label class="grow">Tên của bạn
-            <input id="nameInput" maxlength="20" placeholder="Ví dụ: Đóm Nhỏ" autocomplete="nickname" />
-          </label>
-          <div class="avatars" id="avatarPick" role="radiogroup" aria-label="Chọn hình đại diện"></div>
-        </div>
-      </div>
-
-      <h2 class="section-title"><span>✦</span> Chọn trò, chọn bàn là chơi</h2>
+      <h2 class="section-title">Chọn trò</h2>
       <div class="game-grid" id="gameGrid"></div>
 
     </section>
@@ -129,7 +63,7 @@
       <div class="lobby-head panel">
         <div><b id="lobbyStats">Đang tải bàn…</b><small id="lobbyHint"></small></div>
         <div class="lobby-btns">
-          <button class="btn gold" id="quickBtn">⚡ Vào nhanh</button>
+          <button class="btn gold" id="quickBtn">Vào nhanh</button>
           <button class="btn ghost" id="newTableBtn">+ Mở bàn mới</button>
         </div>
       </div>
@@ -140,8 +74,8 @@
     <section id="room" class="screen hidden">
       <div class="room-bar">
         <button class="btn ghost small" id="leaveBtn" aria-label="Về danh sách bàn">←<span class="lg"> Danh sách bàn</span></button>
-        <div class="room-title"><span id="roomIcon"></span> <b id="roomName"></b> · <span class="lg">Phòng </span><b id="roomCode" class="code"></b></div>
-        <button class="btn ghost small" id="shareBtn">Mời<span class="lg"> bạn</span> 🔗</button>
+        <div class="room-title"><span id="roomIcon"></span> <b id="roomName"></b> <span class="lg">Phòng </span><b id="roomCode" class="code"></b></div>
+        <button class="btn ghost small" id="shareBtn">Mời<span class="lg"> bạn</span></button>
       </div>
       <div class="room-layout">
         <div class="stage">
@@ -157,7 +91,7 @@
             <h3>Trò chuyện</h3>
             <div id="chatLog" class="chat-log" aria-live="polite"></div>
             <div class="reacts" id="reacts"></div>
-            <button type="button" class="btn ghost small stk-toggle" id="stkToggle">💡 Sticker</button>
+            <button type="button" class="btn ghost small stk-toggle" id="stkToggle">Sticker</button>
             <div class="stickers hidden" id="stickers"></div>
             <div id="replyBar" class="reply-bar hidden"><span id="replyText"></span><button type="button" id="replyStop" aria-label="Bỏ trả lời">✕</button></div>
             <form id="chatForm" class="chat-form">
@@ -171,7 +105,7 @@
   </main>
 
   <footer class="foot">
-    <b class="foot-brand">✨ Sản phẩm của hội Đóm Con · chi nhánh FES ✨</b><br>
+    <b class="foot-brand">Sản phẩm của hội Đóm Con, chi nhánh FES</b><br>
     Làm cho vui <span class="only-tet">ngày Tết</span><span class="only-noel">mùa Noel</span>, không liên kết chính thức với nghệ sĩ Jack – J97.
     Xu trong game chỉ để chơi, không quy đổi thành tiền.
   </footer>
@@ -194,6 +128,7 @@
   <script src="js/games3.js"></script>
   <script src="js/games4.js"></script>
   <script src="js/noelsongs.js"></script>
+  <script src="js/art.js"></script>
   <script src="js/faces.js"></script>
   <script src="js/live-draw.js"></script>
   <script src="js/ran-core.js"></script>

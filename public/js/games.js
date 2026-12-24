@@ -139,6 +139,27 @@
     el.addEventListener('animationend', (e) => { if (e.target === el) el.remove(); });
     box.appendChild(el);
   }
+  // Xin đi lại, cầu hòa: người xin thấy đang chờ, đối thủ thấy hai nút trả lời.
+  function xqAsk(g, ctx) {
+    if (g.phase !== 'playing' || !g.canAsk) return '';
+    const o = g.offer;
+    if (o) {
+      const undo = o.type === 'undo', mine = o.from === ctx.me;
+      const foe = g.players.find((p) => p !== ctx.me);
+      return `<div class="xq-ask ${mine ? '' : 'mine'}" data-key="ask" role="status"><p>${mine ? `Chờ <b>${esc(ctx.name(foe))}</b> ${undo ? 'cho đi lại' : 'nhận hòa'}` : `<b>${esc(ctx.name(o.from))}</b> ${undo ? 'xin đi lại nước vừa rồi' : 'muốn hòa ván này'}`}</p>
+        ${mine ? '<button class="btn ghost small" data-ans="cancel">Rút lại</button>' : `<button class="btn small" data-ans="yes">${undo ? 'Cho đi lại' : 'Đồng ý hòa'}</button><button class="btn ghost small" data-ans="no">Không</button>`}</div>`;
+    }
+    const b = (what, text) => `<button class="btn ghost small ${g.canAsk[what] ? 'off' : ''}" data-ask="${what}" aria-disabled="${!!g.canAsk[what]}">${text}</button>`;
+    return `<div class="actions" data-key="acts">${b('undo', `Xin đi lại (còn ${g.canAsk.undoLeft})`)}${b('draw', 'Cầu hòa')}<button class="btn ghost small" data-resign>Xin thua</button></div>`;
+  }
+  function xqAskClick(e, g, ctx) {
+    const b = e.target.closest('[data-ask],[data-ans]');
+    if (!b) return false;
+    const { ask, ans } = b.dataset;
+    if (ask && g.canAsk[ask]) ctx.toast(g.canAsk[ask]);
+    else ctx.act(ask ? { type: 'ask', what: ask } : ans === 'cancel' ? { type: 'cancelAsk' } : { type: 'answer', ok: ans === 'yes' });
+    return true;
+  }
   function cotuong(area, g, ctx) {
     const [red, black] = g.players || [];
     const L = ctx.local;
@@ -159,8 +180,9 @@
     const myTurn = g.turn === ctx.me;
     const targets = sel && myTurn ? g.legal.filter((m) => m[0] === sel[0] && m[1] === sel[1]) : [];
     // Mỗi quân có mã riêng đi theo nó cả ván, nên đổi ô là tự trượt sang chỗ mới, không phải vẽ lại.
-    const now = Date.now(), fresh = !!(g.last && L.xqIds && g.ply === L.xqPly + 1);
-    if (!L.xqIds || (g.ply !== L.xqPly && !fresh)) {
+    const now = Date.now(), fresh = !!(g.last && L.xqIds && g.rev === L.xqRev && g.ply === L.xqPly + 1);
+    if (!L.xqIds || g.rev !== L.xqRev || (g.ply !== L.xqPly && !fresh)) {
+      if (L.xqIds) L.xqSel = null;
       L.xqSeq = (L.xqSeq || 0) + 1;
       L.xqIds = g.board.map((row, r) => row.map((p, c) => (p ? `${L.xqSeq}.${r}.${c}` : null)));
       L.xqEat = L.xqShout = null;
@@ -172,7 +194,7 @@
       L.xqMoved = now;
       if (g.check && g.phase === 'playing') L.xqShout = { at: now, ply: g.ply };
     }
-    L.xqPly = g.ply;
+    L.xqPly = g.ply; L.xqRev = g.rev;
     const sliding = now - (L.xqMoved || 0) < 400;
     let html = '';
     if (g.last) html += `<i class="xq-from" data-key="from${g.ply}" style="${pos(g.last[0], g.last[1])}"></i>`;
@@ -217,11 +239,14 @@
           <div class="xq-wrap"><div class="xq ${g.check && g.phase === 'playing' ? 'in-check' : ''} ${watching ? 'watching' : ''}"><div class="xq-bg" data-still="bg${flip}">${xqBoardSVG(flip)}</div>${html}<div class="xq-fx" data-key="fx" data-still="" aria-hidden="true"></div></div></div>
           ${bottom}
           ${watching ? `<div class="xq-cheers"><span>Bấm vào bàn cờ để ping một ô, hoặc cổ vũ nước vừa đi:</span>${CHEERS.map((e) => `<button data-cheer="${e}" aria-label="Thả ${e} lên bàn cờ">${e}</button>`).join('')}</div>` : ''}
-          ${g.phase === 'playing' && (g.players || []).includes(ctx.me) ? '<div class="actions"><button class="btn ghost small" data-resign>Xin thua</button></div>' : ''}
+          ${xqAsk(g, ctx)}
         </div>
         <div class="xq-side"><div class="xq-tally"><span>${esc(ctx.name(sa))}</span><b>${score[sa] || 0} – ${score[sb] || 0}</b><span>${esc(ctx.name(sb))}</span>${score.draws ? `<small>Hòa ${score.draws}</small>` : ''}</div><h4>Biên bản</h4><ol class="xq-moves">${moves || '<li class="muted none">Chưa đi nước nào</li>'}</ol></div>
       </div>`);
     const ml = area.querySelector('.xq-moves');
+    const asking = g.offer && g.offer.from !== ctx.me && g.canAsk ? `${g.offer.type}${g.ply}` : null;
+    if (asking && asking !== L.xqAsking) window.Sound && window.Sound.play('click');
+    L.xqAsking = asking;
     if (ml && L.xqListed !== g.moves.length) { L.xqListed = g.moves.length; ml.scrollTop = ml.scrollHeight; }
 
     // Đồng hồ chạy tại chỗ, không vẽ lại cả bàn.
@@ -253,7 +278,7 @@
         if (flip) { r = 9 - r; c = 8 - c; }
         return say('boardPing', { r, c });
       }
-      if (xqLevelClick(e, ctx) || resignClick(e, ctx) || !myTurn) return;
+      if (xqLevelClick(e, ctx) || resignClick(e, ctx) || xqAskClick(e, g, ctx) || !myTurn) return;
       const dot = e.target.closest('[data-to]');
       if (dot && sel) {
         const [tr, tc] = dot.dataset.to.split(',').map(Number);

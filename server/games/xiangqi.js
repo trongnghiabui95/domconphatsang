@@ -186,7 +186,6 @@ function askWorker(board, turn, opts) {
     if (!worker) {
       const { Worker } = require('worker_threads');
       worker = new Worker(require('path').join(__dirname, 'xqworker.js'));
-      worker.unref();
       worker.on('message', ({ id, res, error }) => {
         const p = pending.get(id); if (!p) return;
         pending.delete(id);
@@ -195,6 +194,7 @@ function askWorker(board, turn, opts) {
       const fail = (e) => { for (const p of pending.values()) p.reject(e || new Error('worker stopped')); pending.clear(); worker = null; };
       worker.on('error', fail);
       worker.on('exit', () => fail());
+      worker.unref(); // gọi sau khi gắn 'message', vì gắn sự kiện đó sẽ giữ tiến trình lại
     }
     const id = ++reqId;
     return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); worker.postMessage({ id, board, turn, opts }); });
@@ -226,6 +226,7 @@ function notation(b, m) {
 // Đồng hồ: người chơi chọn tổng số phút mỗi bên (0 = không giới hạn). Mỗi nước cũng có hạn riêng,
 // bằng một phần mười tổng giờ: 5 phút thì 30 giây, 10 phút thì 60 giây, 15 phút thì 90 giây.
 const CLOCKS = [5, 10, 15, 0];
+const MAX_UNDO = 3; // mỗi bên mỗi ván
 const moveLimit = (minutes) => minutes * 6000;
 
 class Xiangqi {
@@ -245,6 +246,10 @@ class Xiangqi {
     this.phase = 'playing';
     this.legal = legalMoves(this.board, this.turn);
     this.check = false;
+    this.offer = null; // lời xin đang chờ: { type: 'undo' | 'draw', from }
+    this.asked = {}; // nước thứ mấy đã xin, để không xin dồn dập
+    this.undos = { r: 0, b: 0 };
+    this.rev = 0; // số lần đã đi lại
     this.clock = this.minutes ? { r: this.minutes * 60000, b: this.minutes * 60000 } : null;
     this.limitOf = this.minutes;
     this.turnStart = Date.now();
@@ -298,6 +303,12 @@ class Xiangqi {
     if (a.type === 'resign') {
       return this.finish(this.players[col === 'r' ? 1 : 0], `${this.room.nameOf(pid)} xin thua`);
     }
+    if (a.type === 'ask') return this.ask(pid, col, a.what);
+    if (a.type === 'answer') return this.answer(pid, !!a.ok);
+    if (a.type === 'cancelAsk') {
+      if (this.offer && this.offer.from === pid) { this.offer = null; this.room.log(`${this.room.nameOf(pid)} rút lại lời xin`); }
+      return;
+    }
     if (a.type !== 'move') throw new Error('Hành động không hợp lệ');
     if (col !== this.turn) throw new Error('Chưa tới lượt bạn');
     const m = [a.fr, a.fc, a.tr, a.tc].map((x) => x | 0);
@@ -309,6 +320,7 @@ class Xiangqi {
       this.turnStart = Date.now();
       this.tickNow = true;
     }
+    this.offer = null; // đã đi tiếp thì lời xin cũ hết hiệu lực
     const text = notation(this.board, m);
     const piece = this.board[m[0]][m[1]];
     const cap = applyMove(this.board, m);
@@ -323,8 +335,64 @@ class Xiangqi {
     if (this.history.length >= 300) return this.finish(null, 'Hòa cờ (quá 300 nước)');
   }
 
+  // Lý do chưa xin được, hoặc null nếu xin được.
+  askBlock(pid, what) {
+    const col = this.colorOf(pid);
+    if (this.phase !== 'playing' || !col) return 'Ván chưa bắt đầu';
+    if (this.offer) return 'Đang có lời xin chờ trả lời';
+    const mine = this.history.filter((h) => h.c === col).length;
+    if (!mine) return 'Bạn chưa đi nước nào';
+    if (what === 'undo' && this.undos[col] >= MAX_UNDO) return `Mỗi ván chỉ được đi lại ${MAX_UNDO} lần`;
+    if (this.asked[what + col] === mine) return 'Vừa xin rồi, đi thêm một nước nữa mới xin tiếp được';
+    return null;
+  }
+
+  // Xin đi lại hoặc cầu hòa: đối thủ đồng ý mới có hiệu lực. Đồng hồ vẫn chạy trong lúc chờ.
+  ask(pid, col, what) {
+    if (what !== 'undo' && what !== 'draw') throw new Error('Hành động không hợp lệ');
+    const block = this.askBlock(pid, what);
+    if (block) throw new Error(block);
+    this.asked[what + col] = this.history.filter((h) => h.c === col).length;
+    this.offer = { type: what, from: pid };
+    this.room.log(`${this.room.nameOf(pid)} ${what === 'undo' ? 'xin đi lại' : 'cầu hòa'}`);
+    const foe = this.players[col === 'r' ? 1 : 0], m = this.room.member(foe);
+    if (!m || !(m.isBot || m.autoBot)) return;
+    // Máy luôn cho đi lại; chỉ nhận hòa khi ván đã dài và nó không hơn quân.
+    this.answer(foe, what === 'undo' || (this.history.length >= 40 && evaluate(this.board, col === 'r' ? 'b' : 'r') <= 15));
+  }
+
+  answer(pid, ok) {
+    const o = this.offer;
+    if (!o) throw new Error('Lời xin này không còn nữa');
+    if (o.from === pid) throw new Error('Chờ đối thủ trả lời');
+    this.offer = null;
+    if (!ok) { this.room.log(`${this.room.nameOf(pid)} không đồng ý ${o.type === 'undo' ? 'cho đi lại' : 'hòa'}`); return; }
+    if (this.clock && (this.timeLeft()[this.turn] <= 0 || this.moveLeft() <= 0)) { this.tick(); return; }
+    if (o.type === 'draw') return this.finish(null, `${this.room.nameOf(o.from)} và ${this.room.nameOf(pid)} đồng ý hòa`);
+    this.takeBack(this.colorOf(o.from));
+    this.room.log(`${this.room.nameOf(pid)} cho ${this.room.nameOf(o.from)} đi lại`);
+  }
+
+  // Lùi về ngay trước nước gần nhất của bên xin (lùi cả nước đáp trả nếu có). Giờ đã dùng không hoàn lại.
+  takeBack(col) {
+    if (this.clock) this.clock = this.timeLeft();
+    this.board = this.board.map((row) => [...row]); // bàn mới, để nước máy đang nghĩ dở bị bỏ
+    let h;
+    do { h = this.history.pop(); undoMove(this.board, h.m, h.cap); } while (h.c !== col);
+    this.undos[col] += 1;
+    this.rev += 1;
+    this.asked = {};
+    this.turn = col;
+    this.last = this.history.length ? this.history[this.history.length - 1].m : null;
+    this.legal = legalMoves(this.board, col);
+    this.check = inCheck(this.board, col);
+    this.turnStart = Date.now();
+    this.tickNow = true;
+  }
+
   finish(winnerId, msg) {
     this.phase = 'ended';
+    this.offer = null;
     this.winner = winnerId;
     this.result = msg;
     if (winnerId) this.room.transfer(this.players.find((p) => p !== winnerId), winnerId, 100);
@@ -376,6 +444,8 @@ class Xiangqi {
     return {
       phase: this.phase, board: this.board, players: this.players, turn: this.turnPlayer(),
       turnColor: this.turn, last: this.last, check: this.check, winner: this.winner, result: this.result,
+      offer: this.phase === 'playing' ? this.offer : null, rev: this.rev || 0,
+      canAsk: this.phase === 'playing' && this.colorOf(pid) ? { undo: this.askBlock(pid, 'undo'), draw: this.askBlock(pid, 'draw'), undoLeft: MAX_UNDO - this.undos[this.colorOf(pid)] } : null,
       legal: mine ? this.legal : [], level: this.level,
       minutes: this.minutes, clocks: CLOCKS.map((m) => ({ minutes: m, move: moveLimit(m) / 1000 })),
       timeLeft: this.timeLeft(), moveLeft: this.moveLeft(), score: this.players ? this.score() : null,

@@ -27,7 +27,7 @@
 
   // cd, tầm bay tính bằng nhịp và đơn vị sân; spread là góc lệch, fan là góc giữa các viên bắn một lượt.
   const GUNS = {
-    luc: { name: 'Súng lục', icon: '🔫', cd: 6, dmg: 18, speed: 900, range: 620, n: 1, spread: 0.03, ammo: Infinity },
+    luc: { name: 'Súng lục', icon: '🔫', cd: 6, dmg: 18, speed: 1250, range: 620, n: 1, spread: 0.03, ammo: Infinity },
     lien: { name: 'Tiểu liên', icon: '⚡', cd: 2, dmg: 9, speed: 950, range: 560, n: 1, spread: 0.1, ammo: 60 },
     chum: { name: 'Súng chùm', icon: '💥', cd: 16, dmg: 12, speed: 900, range: 330, n: 7, fan: 0.075, spread: 0, ammo: 12 },
     ngam: { name: 'Súng ngắm', icon: '🎯', cd: 24, dmg: 75, speed: 1700, range: 1200, n: 1, spread: 0, ammo: 6 },
