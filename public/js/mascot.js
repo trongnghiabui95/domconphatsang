@@ -14,6 +14,10 @@
       'Ước đi! Sao băng vừa bay qua chòm J97 🌠', 'Tinh tú mang tên J97 đang soi đường cho bạn thắng ⭐',
       'Đom Đóm dưới đất, J97 trên trời ✨', 'Ước một ván tứ quý heo đi 🌠',
     ],
+    de: [
+      'Be be! Năm Dê vui re, thắng khỏe re 🐐', 'Cưỡi dê đi chúc Tết, ai ra mở cửa coi! 🧧', 'Dê vàng tới ngõ, lộc vào nhà 🌸',
+      'Đinh Mùi phát sáng, cả năm phát tài ✨', 'Dê này ăn lá dong, đừng để gần bánh chưng 😅', 'Be be là tiếng dê nói chúc mừng năm mới đó 🎆',
+    ],
     win: [
       'Sáng nhất đêm nay ✨', 'Đom Đóm lên đèn rồi! 💡', 'Lì xì về túi nha 🧧', 'Gánh team như gánh bánh chưng 💪',
       'Đóm bật đèn pha luôn nè 🔦', 'Đỉnh nóc kịch trần! 🎆',

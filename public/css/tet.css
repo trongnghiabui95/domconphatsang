@@ -1,0 +1,105 @@
+/* Giao diện Tết Đinh Mùi 2027: đêm giao thừa ở làng Đóm, đồ chơi bày trên chiếu hoa.
+   Nạp sau toy.css, chỉ có tác dụng khi html[data-theme="tet"]. Hình 3D dựng sẵn trong img/toy. */
+html[data-theme="tet"] {
+  --sky: #1b0b3a; --ground: #8a1428; --deep: #5a0c1e; --muted: #f6dcd9; --mat: #a51c2f; --leaf: #1c6a43;
+}
+html[data-theme="tet"] .snd { background: rgba(255, 255, 255, .14); opacity: 1; }
+html[data-theme="tet"] .snd[aria-pressed="false"] { opacity: .6; }
+
+/* ---- Trời giao thừa ---- */
+html[data-theme="tet"] .hero { height: 500px; }
+html[data-theme="tet"] .hero::before { bottom: 96px; background: linear-gradient(#1b0b3a 20%, #54134d 66%, #b2304a); }
+html[data-theme="tet"] .hero::after { bottom: 60px; height: 66px; }
+html[data-theme="tet"] .troi-tet { position: absolute; z-index: 0; left: 50%; width: 100vw; margin-left: -50vw; top: -78px; bottom: 96px; overflow: hidden; pointer-events: none; }
+html[data-theme="tet"] .lang { position: absolute; left: 0; bottom: 0; width: 100%; height: 200px; }
+html[data-theme="tet"] .hero .phao { width: 230px; animation: phaoNo 5.5s ease-out infinite; }
+html[data-theme="tet"] .hero .p1 { left: 21%; top: 74px; }
+html[data-theme="tet"] .hero .p2 { left: 66%; top: 60px; width: 200px; animation-delay: -1.9s; }
+html[data-theme="tet"] .hero .p3 { left: 84%; top: 130px; width: 170px; animation-delay: -3.7s; }
+@keyframes phaoNo { 0% { transform: scale(.08); opacity: 0; } 6% { opacity: 1; } 30% { transform: scale(1); opacity: 1; } 62%, 100% { transform: scale(1.1) translateY(14px); opacity: 0; } }
+html[data-theme="tet"] .hero .ld { width: 118px; transform-origin: 50% 0; animation: ldLac 4.6s ease-in-out infinite alternate; }
+html[data-theme="tet"] .ld.g2 { left: 63%; top: -34px; width: 92px; animation-delay: -2s; }
+html[data-theme="tet"] .ld.g3 { left: 3%; top: 24px; width: 100px; animation-delay: -3s; }
+html[data-theme="tet"] .ld.g4 { left: 91%; top: 4px; animation-delay: -1.2s; }
+@keyframes ldLac { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+html[data-theme="tet"] .trang { width: 150px; left: 17%; top: -26px; }
+html[data-theme="tet"] .sky { top: -44px; width: 340px; margin-left: -170px; }
+
+html[data-theme="tet"] .hero h1 { left: 116px; right: 236px; width: auto; bottom: 6px; }
+html[data-theme="tet"] .hero h1 img { width: 100%; }
+html[data-theme="tet"] .hero h1::before { background: radial-gradient(closest-side, rgba(255, 214, 110, .34), rgba(255, 214, 110, 0)); }
+html[data-theme="tet"] .hero .neu { width: 236px; left: -58px; bottom: 6px; }
+html[data-theme="tet"] .hero .mam { width: 196px; left: 6px; bottom: -54px; z-index: 3; }
+html[data-theme="tet"] .hero .dao { width: 220px; right: -112px; bottom: 34px; }
+html[data-theme="tet"] .cuoi-de { position: absolute; z-index: 3; right: 0; bottom: -34px; width: 324px; padding: 0; border: 0; background: none; cursor: pointer; }
+html[data-theme="tet"] .cuoi-de::before { content: ""; position: absolute; inset: -4% -4% 22%; background: radial-gradient(closest-side, rgba(240, 255, 90, .42), rgba(240, 255, 90, 0)); }
+html[data-theme="tet"] .hero .cuoi-de img { position: relative; display: block; width: 100%; transform-origin: 50% 92%; animation: deNhun 3.2s ease-in-out infinite; }
+html[data-theme="tet"] .hero .cuoi-de.nhay img { animation: deNhay .6s ease-out 2; }
+@keyframes deNhun { 50% { transform: scale(1.015, .985) rotate(-1deg); } }
+@keyframes deNhay { 40% { transform: translateY(-26px) rotate(-4deg); } 75% { transform: scale(1.04, .95); } }
+
+/* Cánh đào, cánh mai rơi phía sau chữ và khung */
+.hoa-roi { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.hoa-roi i { position: absolute; top: -24px; left: var(--x); width: var(--s); height: calc(var(--s) * .8); border-radius: 90% 10% 80% 20%; background: #ff9cbf; opacity: .75; animation: hoaRoi var(--t) linear var(--d) infinite, hoaLac var(--l) ease-in-out var(--d) infinite alternate; }
+.hoa-roi .mai { background: #ffcf3f; }
+@keyframes hoaRoi { to { transform: translateY(calc(100vh + 48px)) rotate(520deg); } }
+@keyframes hoaLac { from { translate: -26px 0; } to { translate: 26px 0; } }
+
+/* ---- Sân trước nhà: khung tên, tờ lịch, hai bên là câu đối ---- */
+html[data-theme="tet"] .san { position: relative; z-index: 3; display: grid; grid-template-columns: 78px minmax(0, 760px) 78px; justify-content: center; column-gap: 44px; row-gap: 22px; margin-top: 62px; }
+html[data-theme="tet"] #home .profile { grid-column: 2; width: 100%; margin: 0; }
+html[data-theme="tet"] .lien { grid-row: 1 / 3; margin: 0; padding: 20px 0 22px; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; text-align: center; color: #ffd75e; background: #c3192a; border: 3px solid #ffc94a; border-radius: 4px; box-shadow: 0 0 0 5px #8f0f1e, 0 9px 0 5px var(--deep); font: 800 21px/1.3 "Baloo 2", "Be Vietnam Pro", sans-serif; }
+html[data-theme="tet"] .lien.trai { grid-column: 1; } html[data-theme="tet"] .lien.phai { grid-column: 3; }
+html[data-theme="tet"] .dem-tet { grid-column: 2; display: flex; align-items: center; justify-content: center; gap: 20px; }
+html[data-theme="tet"] .dem-tet p { margin: 0; color: var(--on); font-size: 16px; line-height: 1.45; }
+html[data-theme="tet"] .dem-tet p b { display: block; font: 800 32px/1.15 "Baloo 2", "Be Vietnam Pro", sans-serif; color: #ffd75e; }
+html[data-theme="tet"] .lich { flex: none; width: 106px; padding-bottom: 5px; text-align: center; color: #c3192a; background: linear-gradient(#c3192a 0 29px, #fffdf6 29px); border-radius: 10px; box-shadow: 0 4px 0 #e6dcc4, 0 8px 0 #cfc3a6, 0 12px 0 var(--deep); font: 800 15px/1.2 "Baloo 2", "Be Vietnam Pro", sans-serif; transform: rotate(-4deg); }
+html[data-theme="tet"] .lich span { display: block; } html[data-theme="tet"] .lich span:first-child { color: #fff; line-height: 31px; }
+html[data-theme="tet"] .lich b { display: block; font-size: 52px; line-height: 1.12; }
+
+/* ---- Chiếu hoa: sợi cói dệt, viền xanh lá dong và hoa mai ---- */
+html[data-theme="tet"] .sub { margin-top: 34px; }
+html[data-theme="tet"] .game-grid {
+  margin-top: 20px; padding: 14px 22px 26px; border: 30px solid var(--leaf);
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cdefs%3E%3Cg id='h'%3E%3Cg fill='%23ffc94a'%3E%3Ccircle cy='-5.500' r='4'/%3E%3Ccircle cx='5.200' cy='-1.700' r='4'/%3E%3Ccircle cx='3.200' cy='4.400' r='4'/%3E%3Ccircle cx='-3.200' cy='4.400' r='4'/%3E%3Ccircle cx='-5.200' cy='-1.700' r='4'/%3E%3C/g%3E%3Ccircle r='2.600' fill='%23c3192a'/%3E%3C/g%3E%3C/defs%3E%3Cpath fill='%231c6a43' d='M0 0h120v120H0z'/%3E%3Cpath fill='%23a51c2f' d='M30 30h60v60H30z'/%3E%3Cpath fill='none' stroke='%23ffc94a' stroke-width='2' d='M3 3h114v114H3zM28 28h64v64H28z'/%3E%3Cpath fill='none' stroke='%235fae6f' stroke-width='2.500' d='M30 15q8-9 15 0t15 0 15 0 15 0M30 105q8-9 15 0t15 0 15 0 15 0M15 30q-9 8 0 15t0 15 0 15 0 15M105 30q-9 8 0 15t0 15 0 15 0 15'/%3E%3Cuse href='%23h' x='15.500' y='15.500'/%3E%3Cuse href='%23h' x='104.500' y='15.500'/%3E%3Cuse href='%23h' x='15.500' y='104.500'/%3E%3Cuse href='%23h' x='104.500' y='104.500'/%3E%3Cuse href='%23h' x='60' y='15'/%3E%3Cuse href='%23h' x='60' y='105'/%3E%3Cuse href='%23h' x='15' y='60'/%3E%3Cuse href='%23h' x='105' y='60'/%3E%3C/svg%3E") 30 / 30px round;
+  background: repeating-linear-gradient(90deg, rgba(60, 0, 12, .2) 0 1px, transparent 1px 6px), repeating-linear-gradient(rgba(255, 190, 150, .07) 0 3px, transparent 3px 6px), var(--mat);
+  background-clip: padding-box; box-shadow: 0 12px 0 var(--deep);
+}
+
+/* ---- Danh sách bàn và phòng chơi ---- */
+html[data-theme="tet"] body::before { background: linear-gradient(#1b0b3a, #54134d 190px, #8a1428 420px); }
+html[data-theme="tet"] body:has(#home:not(.hidden))::before { background: var(--ground); }
+html[data-theme="tet"] .room-item .ri { border-radius: 7px; background: radial-gradient(circle at 50% 54%, #ffc94a 0 15px, transparent 16px), linear-gradient(#ffc94a, #ffc94a) 0 24% / 100% 2px no-repeat, #c3192a; color: #8f0f1e; }
+html[data-theme="tet"] #lobby .panel, html[data-theme="tet"] #room .side .panel { border-top: 14px solid #c3192a; border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='28' viewBox='0 0 56 28'%3E%3Cpath fill='%23c3192a' d='M0 0h56v28H0z'/%3E%3Cpath fill='%23ffc94a' d='M0 24h56v4H0zM28 5l8 7-8 7-8-7zM0 5l8 7-8 7zM56 5l-8 7 8 7z'/%3E%3C/svg%3E") 28 0 0 0 / 14px 0 0 0 round; border-radius: 0 0 14px 14px; }
+html[data-theme="tet"] .game-area { border: 3px solid #ffc94a; box-shadow: 0 0 0 5px #b01626; }
+html[data-theme="tet"] .toast, html[data-theme="tet"] .toast.ok { background: #3a0a2c; }
+.non-la { position: absolute; z-index: 3; width: 104%; left: -4%; top: -24%; transform: rotate(-7deg); }
+
+@media (max-width: 1290px) { html[data-theme="tet"] .hero .dao { right: -66px; } html[data-theme="tet"] .hero .neu { left: -44px; } html[data-theme="tet"] .hero .mam { left: 14px; } }
+@media (max-width: 1000px) {
+  html[data-theme="tet"] .hero { height: 52vw; min-height: 292px; }
+  html[data-theme="tet"] .hero::before, html[data-theme="tet"] .troi-tet { bottom: 60px; } html[data-theme="tet"] .hero::after { bottom: 40px; height: 34px; }
+  html[data-theme="tet"] .lang { height: 25vw; min-height: 118px; }
+  html[data-theme="tet"] .hero h1 { left: 0; right: 0; bottom: -14px; }
+  html[data-theme="tet"] .hero h1 img { max-width: 760px; }
+  html[data-theme="tet"] .sky { width: 44%; left: 7%; top: -14px; margin: 0; z-index: 2; }
+  html[data-theme="tet"] .trang, html[data-theme="tet"] .hero .neu, html[data-theme="tet"] .hero .p3, html[data-theme="tet"] .hero .g3 { display: none; }
+  html[data-theme="tet"] .cuoi-de { width: 45%; max-width: 330px; right: -2%; bottom: auto; top: -6px; }
+  html[data-theme="tet"] .hero .dao { width: 25%; max-width: 160px; left: -2%; right: auto; bottom: 25%; }
+  html[data-theme="tet"] .hero .mam { width: 25%; max-width: 170px; left: 27%; bottom: 29%; z-index: 1; }
+  html[data-theme="tet"] .hero .phao { width: 30%; max-width: 190px; } html[data-theme="tet"] .hero .p1 { left: 2%; top: 110px; } html[data-theme="tet"] .hero .p2 { left: 36%; top: 80px; }
+  html[data-theme="tet"] .hero .ld { width: 62px; } html[data-theme="tet"] .ld.g2 { left: 50%; top: 40px; } html[data-theme="tet"] .ld.g4 { left: 88%; top: 36px; }
+  html[data-theme="tet"] .san { display: block; margin-top: 32px; }
+  html[data-theme="tet"] .lien { display: none; }
+  html[data-theme="tet"] #home .profile { margin: 0 auto; } html[data-theme="tet"] .dem-tet { margin-top: 28px; }
+}
+@media (max-width: 640px) {
+  html[data-theme="tet"] .dem-tet { flex-direction: row-reverse; gap: 14px; } html[data-theme="tet"] .dem-tet p { font-size: 15px; } html[data-theme="tet"] .dem-tet p b { font-size: 25px; }
+  html[data-theme="tet"] .lich { width: 88px; } html[data-theme="tet"] .lich b { font-size: 42px; }
+  html[data-theme="tet"] .game-grid { margin-inline: -12px; padding: 12px 6px 18px; border-width: 18px 0; border-image-width: 18px 0; }
+  html[data-theme="tet"] .game-area { box-shadow: 0 0 0 3px #b01626; border-width: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hoa-roi { display: none; }
+  html[data-theme="tet"] .hero .ld, html[data-theme="tet"] .hero .cuoi-de img, html[data-theme="tet"] .hero .cuoi-de.nhay img, html[data-theme="tet"] .hero .phao { animation: none; }
+}

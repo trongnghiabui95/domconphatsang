@@ -21,7 +21,9 @@
     get avatar() { return localStorage.getItem('dom.avatar') || '✨'; },
     set avatar(v) { localStorage.setItem('dom.avatar', v); },
   };
-  const AVATARS = ['✨', '🎅', '🎄', '⛄', '🦌', '🐐', '🐉', '🧧', '🌸', '🏮', '🎆', '🐱', '🐟', '🍊', '🎋', '🎤'];
+  // Hình của mùa đang diễn ra đứng trước, hình mùa kia vẫn còn ở phía sau
+  const byTheme = (noel, tet, rest) => (window.Theme.isNoel() ? [...noel, ...tet, ...rest] : [...tet, ...rest, ...noel]);
+  const avatars = () => ['✨', ...byTheme(['🎅', '🎄', '⛄', '🦌'], ['🐐', '🧧', '🌸', '🏮', '🎆', '🍊', '🎋'], ['🐉', '🐱', '🐟', '🎤'])];
   const STICKERS = {
     sang: 'SÁNG QUÁ ✨', bzz: 'LẬP LÒE 💡', tatden: 'TẮT ĐÈN 😭', lixi: 'LÌ XÌ ĐÂU 🧧',
     ganh: 'GÁNH TEAM 💪', chay: 'CHẠY ĐI CHỜ CHI 🏃', hoa: 'HÒA CẢ LÀNG 🤝', non: 'NON QUÁ 🐣',
@@ -42,7 +44,7 @@
     setTimeout(close, 6000);
     document.body.appendChild(el);
   }
-  const REACTS = ['🎄', '🎅', '❄️', '🎁', '🧧', '🌸', '🎆', '🔥', '😂', '👏', '✨', '🐉'];
+  const reacts = () => byTheme(['🎄', '🎅', '❄️', '🎁'], ['🧧', '🌸', '🎆'], ['🔥', '😂', '👏', '✨', '🐉']);
   const GAME_DESC = {
     caro: 'Xếp đủ 5 quân liền nhau',
     cotuong: 'Sở hà Hán giới, có máy đấu cùng',
@@ -95,7 +97,7 @@
   $('#nameInput').addEventListener('change', myName);
   function drawAvatars() {
     $('#avatarBig').textContent = store.avatar;
-    $('#avatarPick').innerHTML = AVATARS.map((a) => `<button role="radio" aria-checked="${a === store.avatar}" data-a="${a}">${a}</button>`).join('');
+    $('#avatarPick').innerHTML = avatars().map((a) => `<button role="radio" aria-checked="${a === store.avatar}" data-a="${a}">${a}</button>`).join('');
   }
   $('#avatarPick').onclick = (e) => { const b = e.target.closest('[data-a]'); if (b) { store.avatar = b.dataset.a; drawAvatars(); } };
   drawAvatars();
@@ -369,7 +371,9 @@
     + Object.entries(STICKERS).filter(([k]) => !ART[k]).map(([k, v]) => `<button class="stk stk-${k}" data-s="${k}">${v}</button>`).join('');
   $('#stickers').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) sendChat('sticker', { id: b.dataset.s }); };
   $('#stkToggle').onclick = () => $('#stickers').classList.toggle('hidden');
-  $('#reacts').innerHTML = REACTS.map((r) => `<button data-r="${r}" aria-label="Thả ${r}">${r}</button>`).join('');
+  const drawReacts = () => { $('#reacts').innerHTML = reacts().map((r) => `<button data-r="${r}" aria-label="Thả ${r}">${r}</button>`).join(''); };
+  drawReacts();
+  window.addEventListener('themechange', () => { drawAvatars(); drawReacts(); });
   $('#reacts').onclick = (e) => { const b = e.target.closest('[data-r]'); if (b) emit('react', { emoji: b.dataset.r }); };
   $('#chatForm').onsubmit = (e) => {
     e.preventDefault();
