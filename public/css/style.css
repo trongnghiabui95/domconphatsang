@@ -1359,3 +1359,9 @@ body.rd-full .mascot, body.rd-full .lantern, body.rd-full #petals { display: non
   .vo-root .rd-boost[data-act=s] { right: 74px; bottom: 116px; border-color: #ff8a5a; opacity: .45; }
   .vo-root.vo-full .rd-boost[data-act=s] { opacity: 1; box-shadow: 0 0 20px 4px rgba(255, 138, 90, .7); }
 }
+
+/* Xì dách: trận có vốn, hết lộc là thua */
+.dealer-seat { margin: 0 auto 10px; max-width: 360px; }
+.xd-info { margin: 0 0 10px; text-align: center; font-size: 14px; color: var(--muted); }
+.xd-chips { font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.xd-left { font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -49,7 +49,7 @@
     caro: 'Xếp đủ 5 quân liền nhau',
     cotuong: 'Sở hà Hán giới, có máy đấu cùng',
     baucua: 'Chủ phòng làm cái, cả nhà đặt',
-    xidach: 'Đấu nhà cái, ngũ linh x2',
+    xidach: 'Chủ phòng làm cái, ai hết tiền là thua',
     tienlen: 'Chặt heo, đôi thông, tứ quý',
     phom: 'Ăn, bốc, ù, móm, tá lả cả đêm',
     loto: 'Nhà cái hô số kèm câu vè',
@@ -256,7 +256,7 @@
     const me = memberOf(store.pid);
     const idle = g.phase === 'waiting' || g.phase === 'ended';
     let html = '<div class="status" data-still=""></div>';
-    if (ctx.isHost && idle) html += `<button class="btn gold" data-start>${g.phase === 'ended' ? 'Ván mới' : 'Bắt đầu'}</button>`;
+    if (ctx.isHost && idle) html += `<button class="btn gold" data-start>${g.phase !== 'ended' ? 'Bắt đầu' : state.gameId === 'xidach' ? 'Trận mới' : 'Ván mới'}</button>`;
     if (ctx.isHost && idle && state.meta.bots && state.members.filter((m) => m.seat).length < state.meta.maxPlayers) html += '<button class="btn ghost small" data-bot>+ Thêm Đóm máy</button>';
     if (idle && me) html += `<button class="btn ghost small" data-seat>${me.seat ? 'Đứng dậy xem' : 'Ngồi vào bàn'}</button>`;
     if (me && me.coins < 100) html += '<button class="btn red small" data-refill><span class="only-tet">Xin lì xì 🧧</span><span class="only-noel">Xin quà Noel 🎁</span></button>';
@@ -478,16 +478,16 @@
       lastDice = key;
     }
     if (s.gameId === 'cotuong' && g.turn !== store.pid) local.xqSel = null;
+    // Xì dách: hết mỗi ván thì nhà cái lật bài, đi xét từng nhà.
+    if (s.gameId === 'xidach' && g.phase === 'reveal' && prevPhase !== 'reveal') local.revealAt = prevPhase ? Date.now() : null;
     if (prevPhase && prevPhase !== 'ended' && g.phase === 'ended') {
       const won = g.winner === store.pid || (g.result && g.result.winner === store.pid)
         || (g.results && (g.results[store.pid] > 0 || (g.results[store.pid] && g.results[store.pid].net > 0)));
       const inGame = (g.players || []).includes(store.pid) || (g.results && store.pid in g.results) || (g.bets && store.pid in g.bets);
-      // Xì dách: chờ nhà cái lật bài xong mới báo thắng thua.
-      local.revealAt = s.gameId === 'xidach' || s.gameId === 'baucua' ? Date.now() : null;
-      const wait = s.gameId === 'xidach' ? window.GameUI.xdResultDelay(g, store.pid)
-        : s.gameId === 'baucua' ? 4600 : 600;
-      if (s.gameId === 'xidach' || s.gameId === 'baucua') {
-        const hold = s.gameId === 'xidach' ? window.GameUI.xdResultDelay(g, null) : wait;
+      local.revealAt = s.gameId === 'baucua' ? Date.now() : null;
+      const wait = s.gameId === 'baucua' ? 4600 : 600;
+      if (s.gameId === 'baucua') {
+        const hold = wait;
         local.coinHold = { until: Date.now() + hold, map: Object.fromEntries(((prevState && prevState.members) || []).map((m) => [m.id, m.coins])) };
         setTimeout(() => state && render(), hold + 50);
       }

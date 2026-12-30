@@ -75,20 +75,89 @@ test('xì dách: tính điểm và so bài', () => {
   assert.equal(xd.compare(cards('10s 9h'), cards('10d 4c')), 1, 'nhà cái non');
 });
 
-test('xì dách: chơi một ván với bot', () => {
-  const room = fakeRoom(3);
-  const game = new xd.XiDach(room);
-  game.start();
-  for (const m of room.members) game.handle(m.id, { type: 'bet', amount: 100 });
-  game.handle('p0', { type: 'deal' });
-  let steps = 0;
-  while (game.phase === 'playing' && steps++ < 50) {
-    const p = game.turnPlayer();
-    game.handle(p, game.botAction(p));
+// Phòng giả cho xì dách: p0 là chủ phòng.
+const xdRoom = (n, bots = false) => {
+  const members = Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, coins: 1000, isBot: bots && i > 0, seat: true }));
+  const said = [], find = (id) => members.find((m) => m.id === id);
+  return { members, said, hostId: 'p0', seats: () => members.filter((m) => m.seat), member: find, nameOf: (id) => find(id).name,
+    coinsOf: (id) => find(id).coins, addCoins: (id, k) => { const m = find(id); if (m) m.coins += k; }, log: (t) => said.push(t) };
+};
+const xdSkip = (g) => { g.deadline = 0; g.tick(); };
+const xdSum = (g) => Object.values(g.chips).reduce((t, v) => t + v, 0);
+// Bày sẵn bài rồi cho nhà cái dằn để xét.
+const xdRig = (g, dealer, hands) => { g.dealer = cards(dealer); for (const [p, h] of Object.entries(hands)) g.hands[p] = cards(h); g.phase = 'playing'; g.turn = g.cai; };
+
+test('xì dách: chủ phòng làm cái, tự rút tự dằn, không được đặt cược', () => {
+  const g = new xd.XiDach(xdRoom(3)); g.start();
+  assert.equal(g.cai, 'p0'); assert.deepEqual(g.players, ['p1', 'p2']);
+  assert.deepEqual(g.chips, { p0: 2000, p1: 1000, p2: 1000 });
+  assert.throws(() => g.handle('p0', { type: 'bet', amount: 100 }), /Nhà cái không đặt/);
+  assert.throws(() => g.handle('p1', { type: 'bet', amount: 40 }), /tối thiểu 50/);
+  assert.throws(() => g.handle('p1', { type: 'bet', amount: 1001 }), /chỉ còn 1000/);
+  g.handle('p1', { type: 'bet', amount: 100 });
+  assert.equal(g.phase, 'betting');
+  g.handle('p2', { type: 'bet', amount: 100 });
+  assert.notEqual(g.phase, 'betting', 'đủ người đặt thì chia luôn');
+  xdRig(g, '10s 4h', { p1: '10d 9d', p2: '10c 8c' });
+  assert.equal(g.turnPlayer(), 'p0');
+  assert.equal(g.view('p0').dealer.cards[1], '4h'); assert.equal(g.view('p1').dealer.cards[1], null);
+  assert.throws(() => g.handle('p1', { type: 'hit' }), /Chưa tới lượt/);
+  assert.throws(() => g.handle('p0', { type: 'stand' }), /ít nhất 15/);
+  g.deck.push(...cards('4s')); g.handle('p0', { type: 'hit' }); g.handle('p0', { type: 'stand' }); // 18 điểm
+  assert.equal(g.phase, 'reveal'); assert.deepEqual(g.chips, { p0: 1900, p1: 1100, p2: 1000 });
+  xdSkip(g); assert.equal(g.round, 2); assert.equal(g.phase, 'betting');
+});
+
+test('xì dách: nhà con hết lộc thì bị loại, nhà cái ăn hết thì thắng trận và ăn hũ', () => {
+  const room = xdRoom(3), g = new xd.XiDach(room); g.start();
+  g.bets = { p1: 600, p2: 100 }; g.deal();
+  xdRig(g, '14s 13s', { p1: '10d 9d', p2: '10c 8c' }); g.settle(); // xì dách ăn x2 nhưng không quá số lộc còn
+  assert.deepEqual(g.chips, { p0: 3200, p1: 0, p2: 800 });
+  xdSkip(g); assert.deepEqual(g.players, ['p2']);
+  assert.throws(() => g.handle('p1', { type: 'bet', amount: 50 }), /hết lộc/);
+  g.handle('p2', { type: 'bet', amount: 800 });
+  xdRig(g, '10s 9s', { p2: '10c 8c' }); g.settle(); xdSkip(g);
+  assert.equal(g.phase, 'ended'); assert.deepEqual(g.result.winners, ['p0']);
+  assert.deepEqual(room.members.map((m) => m.coins), [1060, 970, 970]);
+  g.start(); assert.deepEqual(g.chips, { p0: 2000, p1: 1000, p2: 1000 }, 'trận mới chia vốn lại');
+});
+
+test('xì dách: nhà cái không đủ trả thì chia theo phần, cháy túi và nhà con giàu nhất thắng', () => {
+  const g = new xd.XiDach(xdRoom(3)); g.start();
+  g.chips = { p0: 300, p1: 1900, p2: 1800 }; g.bets = { p1: 400, p2: 200 }; g.deal();
+  xdRig(g, '10s 7s', { p1: '10d 9d', p2: '10c 8c' }); g.settle();
+  assert.deepEqual(g.chips, { p0: 0, p1: 2100, p2: 1900 });
+  xdSkip(g); assert.deepEqual(g.result.winners, ['p1']);
+});
+
+test('xì dách: Đóm máy làm cái, bỏ máy thì tự đặt và tự chơi, dừng trận hoàn xu', () => {
+  const room = xdRoom(1), g = new xd.XiDach(room);
+  assert.throws(() => g.start(), /làm nhà con/); assert.equal(room.members[0].coins, 1000);
+  assert.throws(() => g.handle('p1', { type: 'opts', cai: 'may' }), /chủ phòng/);
+  g.handle('p0', { type: 'opts', cai: 'may' }); g.handle('p0', { type: 'opts', stack: 500 }); g.start();
+  assert.equal(g.chips.p0, 500); assert.equal(g.view('p0').caiName, 'Đóm máy');
+  xdSkip(g); assert.equal(g.bets.p0, 25, 'hết giờ thì cược tối thiểu');
+  for (let i = 0; i < 6 && g.phase === 'playing'; i++) xdSkip(g);
+  assert.equal(g.phase, 'reveal');
+  assert.throws(() => g.handle('p0', { type: 'opts', stack: 2000 }), /Đang trong trận/);
+  g.handle('p0', { type: 'stop' });
+  assert.equal(g.phase, 'ended'); assert.equal(room.members[0].coins, 1000);
+});
+
+test('xì dách: trận nào cũng kết thúc, tổng lộc không đổi', () => {
+  for (let k = 0; k < 60; k++) {
+    const room = xdRoom(2 + (k % 5), true), g = new xd.XiDach(room);
+    if (k % 3 === 0) g.handle('p0', { type: 'opts', cai: 'may' });
+    g.start();
+    const sum = xdSum(g);
+    let n = 0;
+    while (g.phase !== 'ended' && n++ < 5000) {
+      const p = g.turnPlayer();
+      if (p) g.handle(p, g.botAction(p)); else xdSkip(g);
+      assert.equal(xdSum(g), sum); assert.ok(Object.values(g.chips).every((v) => v >= 0));
+    }
+    assert.equal(g.phase, 'ended'); assert.ok(g.round < 60, `ván ${g.round}`);
   }
-  assert.equal(game.phase, 'ended');
-  const v = game.view('p1');
-  assert.equal(v.dealer.cards.length >= 2, true);
 });
 
 test('cờ tướng: khai cuộc có 44 nước, bắt lỗi lộ mặt tướng', () => {
