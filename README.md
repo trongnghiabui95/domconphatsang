@@ -7,7 +7,7 @@ Trang web chơi game ngày Tết nhiều người, giao diện đêm đom đóm 
 
 | Trò | Số người | Ghi chú |
 | --- | --- | --- |
-| ⭕ Cờ Caro | 2 | Bàn 15×15, đủ 5 quân liên tiếp là thắng. Có Đóm máy. |
+| ⭕ Cờ Caro | 2 | Bàn 20×20, đủ 5 quân liên tiếp là thắng. Có Đóm máy. |
 | 帥 Cờ Tướng | 2 | Đủ luật: cản mã, cản tượng, pháo ăn qua ngòi, lộ mặt tướng, chiếu bí. Có Đóm máy (tìm 3 nước). |
 | 🦀 Bầu Cua Tôm Cá | 1–8 | Chủ phòng làm nhà cái, mọi người đặt chip rồi chủ phòng mở bát. |
 | 🃏 Xì Dách | 1–6 | Đấu nhà cái máy. Xì bàn, xì dách, ngũ linh ăn gấp đôi; đủ 16 mới được dằn, quá 21 là quắc. |

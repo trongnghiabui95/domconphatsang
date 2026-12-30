@@ -55,6 +55,7 @@ function compare(player, dealer) {
 const ENTRY = 30; // xu góp hũ, người thắng trận ăn cả
 const STACKS = [500, 1000, 2000]; // vốn mỗi nhà con; nhà cái cầm bằng tổng các nhà con cộng lại
 const RAISE_EVERY = 5; // cứ 5 ván thì cược tối thiểu gấp đôi, để trận nào cũng tới hồi kết
+const CAI_MIN = 15; // nhà cái đủ chừng này điểm mới được mở bài hoặc dằn
 const BET_MS = 30000, TURN_MS = 40000;
 // Nhịp lật bài phải khớp với xdTimeline ở public/js/games.js.
 const revealMs = (dealerCards, n) => 1300 * (dealerCards - 1) + 1400 + 2000 * n + 3000;
@@ -104,6 +105,7 @@ class XiDach {
     this.status = {}; // pid -> 'playing' | 'stand'
     this.dealer = [];
     this.res = null; // kết quả từng nhà trong ván
+    this.opened = {}; // nhà đã bị nhà cái mở bài: pid -> { k, net, label }, chốt theo bài nhà cái lúc mở
     this.turn = null;
     if (this.round > 1 && (this.round - 1) % RAISE_EVERY === 0) this.room.log(`Ván ${this.round}: cược tối thiểu tăng lên ${this.minBet()} lộc`);
     this.setDeadline(BET_MS);
@@ -165,13 +167,28 @@ class XiDach {
       this.setDeadline(TURN_MS);
       return;
     }
+    if (a.type === 'open') return this.open(pid, a.pid);
     if (a.type === 'stand') {
-      const need = isCai ? 15 : 16;
+      const need = isCai ? CAI_MIN : 16;
       if (handTotal(hand) < need) throw new Error(`Chưa đủ tuổi: cần ít nhất ${need} điểm mới được dằn`);
       return this.stand(pid);
     }
     throw new Error('Hành động không hợp lệ');
   }
+
+  // Nhà cái đủ tuổi thì mở bài từng nhà, xong vẫn được rút tiếp để đấu với những nhà còn lại.
+  open(pid, target) {
+    if (pid !== this.cai) throw new Error('Chỉ nhà cái được mở bài');
+    if (handTotal(this.dealer) < CAI_MIN) throw new Error(`Cần ít nhất ${CAI_MIN} điểm mới được mở bài`);
+    if (!this.players.includes(target)) throw new Error('Nhà này không có bài để mở');
+    if (this.opened[target]) throw new Error('Nhà này đã mở rồi');
+    const k = compare(this.hands[target], this.dealer);
+    this.opened[target] = { k, net: this.netOf(target, k), label: classify(this.hands[target]).label };
+    if (this.unopened().length) this.setDeadline(TURN_MS); else this.settle();
+  }
+
+  unopened() { return this.players.filter((p) => !this.opened[p]); }
+  netOf(p, k) { return k < 0 ? -Math.min(this.chips[p], -k * this.bets[p]) : k * this.bets[p]; }
 
   stand(pid) {
     if (pid === this.cai) return this.settle();
@@ -224,8 +241,7 @@ class XiDach {
     const { chips, cai } = this, before = chips[cai];
     const owed = [];
     for (const p of this.players) {
-      const k = compare(this.hands[p], this.dealer);
-      const net = k < 0 ? -Math.min(chips[p], -k * this.bets[p]) : k * this.bets[p];
+      const net = this.netOf(p, this.opened[p] ? this.opened[p].k : compare(this.hands[p], this.dealer));
       this.res[p] = { net, label: classify(this.hands[p]).label };
       if (net < 0) { chips[p] += net; chips[cai] -= net; } else if (net > 0) owed.push(p);
     }
@@ -239,8 +255,11 @@ class XiDach {
     });
     chips[cai] -= bank;
     this.res[cai] = { net: chips[cai] - before };
-    this.setDeadline(revealMs(this.dealer.length, this.players.length));
+    // Bài nhà cái đã lộ lúc mở từng nhà thì khỏi lật lại, chỉ xét những nhà còn úp.
+    this.setDeadline(revealMs(this.shown() ? 1 : this.dealer.length, this.unopened().length));
   }
+
+  shown() { return Object.keys(this.opened).length > 0; }
 
   tickDelay() {
     if (this.phase === 'waiting' || this.phase === 'ended') return 0;
@@ -253,7 +272,7 @@ class XiDach {
     if (this.phase === 'reveal') return this.afterReveal();
     // Nghĩ quá lâu: chưa đủ tuổi thì rút, đủ rồi thì dằn.
     const p = this.turn, total = handTotal(p === this.cai ? this.dealer : this.hands[p]);
-    this.handle(p, { type: total < (p === this.cai ? 15 : 16) ? 'hit' : 'stand' });
+    this.handle(p, { type: total < (p === this.cai ? CAI_MIN : 16) ? 'hit' : 'stand' });
   }
 
   afterReveal() {
@@ -307,18 +326,20 @@ class XiDach {
     const reveal = this.phase === 'reveal' || this.phase === 'ended';
     const hands = {};
     for (const [p, h] of Object.entries(this.hands)) {
-      const show = reveal || p === pid;
+      const show = reveal || p === pid || this.opened[p];
       hands[p] = show
         ? { cards: h.map(cardId), info: classify(h).label, count: h.length }
         : { cards: h.map(() => null), count: h.length };
     }
-    const seeDealer = (reveal || pid === this.cai) && this.dealer.length;
+    const seeDealer = (reveal || this.shown() || pid === this.cai) && this.dealer.length;
     return {
       ...base, players: this.players, cons: this.cons, cai: this.cai, caiName: this.nameOf(this.cai),
       chips: this.chips, round: this.round, minBet: this.minBet(), pot: this.pot,
       myMin: this.players.includes(pid) ? this.minFor(pid) : 0, lastBet: this.lastBets[pid] || 0,
       left: this.phase === 'betting' || this.phase === 'playing' ? Math.max(0, this.deadline - Date.now()) : null,
       bets: this.bets, hands, status: this.status, turn: this.turnPlayer(),
+      opened: Object.fromEntries(Object.entries(this.opened).map(([p, { net, label }]) => [p, { net, label }])), unopened: this.unopened(),
+      canOpen: this.phase === 'playing' && this.turn === pid && pid === this.cai && handTotal(this.dealer) >= CAI_MIN, caiMin: CAI_MIN,
       res: this.res, results: this.results, result: this.result,
       dealer: seeDealer ? { cards: this.dealer.map(cardId), info: classify(this.dealer).label }
         : { cards: this.dealer.map((c, i) => (i === 0 ? cardId(c) : null)) },

@@ -144,6 +144,31 @@ test('xì dách: Đóm máy làm cái, bỏ máy thì tự đặt và tự chơi
   assert.equal(g.phase, 'ended'); assert.equal(room.members[0].coins, 1000);
 });
 
+test('xì dách: nhà cái đủ 15 điểm mở từng nhà, chốt kết quả lúc mở rồi rút tiếp', () => {
+  const g = new xd.XiDach(xdRoom(4)); g.start();
+  g.bets = { p1: 100, p2: 100, p3: 100 }; g.deal();
+  xdRig(g, '10s 4h', { p1: '10d 6d', p2: '10c 8c', p3: '10h 9h' });
+  assert.throws(() => g.handle('p0', { type: 'open', pid: 'p1' }), /ít nhất 15/);
+  assert.equal(g.view('p0').canOpen, false);
+  g.deck.push(...cards('3s')); g.handle('p0', { type: 'hit' }); // 17
+  assert.equal(g.view('p0').canOpen, true); assert.equal(g.view('p1').canOpen, false);
+  assert.throws(() => g.handle('p1', { type: 'open', pid: 'p2' }), /Chưa tới lượt/);
+  g.handle('p0', { type: 'open', pid: 'p1' });
+  assert.equal(g.view('p2').opened.p1.net, -100); assert.equal(g.view('p2').hands.p1.cards[0], '10d');
+  assert.equal(g.view('p2').hands.p3.cards[0], null, 'nhà chưa mở vẫn úp');
+  assert.throws(() => g.handle('p0', { type: 'open', pid: 'p1' }), /đã mở rồi/);
+  assert.throws(() => g.handle('p0', { type: 'open', pid: 'p0' }), /không có bài/);
+  g.deck.push(...cards('10s')); g.handle('p0', { type: 'hit' }); // quắc: nhà chưa mở thắng, nhà đã mở vẫn thua
+  assert.equal(g.phase, 'reveal');
+  assert.deepEqual([g.res.p1.net, g.res.p2.net, g.res.p3.net], [-100, 100, 100]);
+  assert.deepEqual(g.chips, { p0: 2900, p1: 900, p2: 1100, p3: 1100 });
+  xdSkip(g); g.deal();
+  xdRig(g, '10s 9s', { p1: '10d 6d', p2: '10c 8c', p3: '10h 9h' });
+  for (const p of ['p3', 'p1', 'p2']) g.handle('p0', { type: 'open', pid: p });
+  assert.equal(g.phase, 'reveal', 'mở hết thì xong ván');
+  assert.equal(xdSum(g), 6000);
+});
+
 test('xì dách: trận nào cũng kết thúc, tổng lộc không đổi', () => {
   for (let k = 0; k < 60; k++) {
     const room = xdRoom(2 + (k % 5), true), g = new xd.XiDach(room);

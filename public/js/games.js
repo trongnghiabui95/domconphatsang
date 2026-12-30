@@ -26,7 +26,7 @@
     const [p0, p1] = g.players || [];
     if (g.phase === 'waiting') {
       ctx.status('Cần 2 người ngồi bàn. Chủ phòng bấm <b>Bắt đầu</b> (có thể thêm Đóm máy).');
-      patch(area, xqLevelBar(g, ctx) + intro(`<div class="intro-caro">${[1, 0, 2, 0, 1, 2, 2, 1, 1].map((v) => `<i class="${v === 1 ? 'x' : 'o'}">${v === 1 ? MARK_X : v === 2 ? MARK_O : ''}</i>`).join('')}</div>`, 'Bàn cờ caro 15×15, ai xếp đủ <b>5 quân liên tiếp</b> trước là thắng.'));
+      patch(area, xqLevelBar(g, ctx) + intro(`<div class="intro-caro">${[1, 0, 2, 0, 1, 2, 2, 1, 1].map((v) => `<i class="${v === 1 ? 'x' : 'o'}">${v === 1 ? MARK_X : v === 2 ? MARK_O : ''}</i>`).join('')}</div>`, 'Bàn cờ caro 20×20, ai xếp đủ <b>5 quân liên tiếp</b> trước là thắng.'));
       area.onclick = (e) => xqLevelClick(e, ctx);
       return;
     }
@@ -42,8 +42,16 @@
     }
     patch(area, `${xqLevelBar(g, ctx)}
       <div class="vs"><span class="p ${g.turn === p0 ? 'on' : ''}"><i class="vs-x">${MARK_X}</i> ${esc(ctx.name(p0))}</span><span class="v">vs</span><span class="p ${g.turn === p1 ? 'on' : ''}"><i class="vs-o">${MARK_O}</i> ${esc(ctx.name(p1))}</span></div>
-      <div class="caro ${myTurn && g.phase === 'playing' ? (ctx.me === p0 ? 'me-x' : 'me-o') : ''} ${wl.size ? 'over' : ''}" style="grid-template-columns:repeat(${g.size},1fr)">${cells}</div>
+      <div class="caro-scroll"><div class="caro ${myTurn && g.phase === 'playing' ? (ctx.me === p0 ? 'me-x' : 'me-o') : ''} ${wl.size ? 'over' : ''}" style="grid-template-columns:repeat(${g.size},1fr)">${cells}</div></div>
       ${g.phase === 'playing' && (g.players || []).includes(ctx.me) ? '<div class="actions"><button class="btn ghost small" data-resign>Xin thua</button></div>' : ''}`);
+    // Điện thoại: bàn rộng hơn màn hình thì vuốt ngang. Mở ván ở giữa bàn, nước mới nằm ngoài tầm nhìn thì cuộn tới.
+    const box = area.querySelector('.caro-scroll'), key = g.last ? g.last.join() : 'start';
+    if (box.scrollWidth > box.clientWidth && (box.dataset.at !== key || ctx.local.caroBox !== box)) {
+      const cell = box.scrollWidth / g.size, x = g.last ? (g.last[1] + 0.5) * cell : box.scrollWidth / 2;
+      const seen = ctx.local.caroBox === box && g.last && x > box.scrollLeft + cell * 1.5 && x < box.scrollLeft + box.clientWidth - cell * 1.5;
+      if (!seen) box.scrollTo({ left: x - box.clientWidth / 2, behavior: ctx.local.caroBox === box ? 'smooth' : 'auto' });
+    }
+    ctx.local.caroBox = box; box.dataset.at = key;
     area.onclick = (e) => {
       if (xqLevelClick(e, ctx) || resignClick(e, ctx)) return;
       const b = e.target.closest('.caro button');
@@ -236,7 +244,7 @@
     patch(area, `${xqLevelBar(g, ctx)}
       <div class="xq-layout">
         <div class="xq-main">${top}
-          <div class="xq-wrap"><div class="xq ${g.check && g.phase === 'playing' ? 'in-check' : ''} ${watching ? 'watching' : ''}"><div class="xq-bg" data-still="bg${flip}">${xqBoardSVG(flip)}</div>${html}<div class="xq-fx" data-key="fx" data-still="" aria-hidden="true"></div></div></div>
+          <div class="xq-wrap"><div class="xq ${g.check && g.phase === 'playing' ? 'in-check' : ''} ${watching ? 'watching' : ''}"><div class="xq-bg" data-still="bg${flip}">${xqBoardSVG(flip)}</div>${html}<div class="xq-fx" data-key="fx" data-still="" aria-hidden="true"></div><div class="xq-warn" data-key="warn" data-still="" aria-hidden="true"></div></div></div>
           ${bottom}
           ${watching ? `<div class="xq-cheers"><span>Bấm vào bàn cờ để ping một ô, hoặc cổ vũ nước vừa đi:</span>${CHEERS.map((e) => `<button data-cheer="${e}" aria-label="Thả ${e} lên bàn cờ">${e}</button>`).join('')}</div>` : ''}
           ${xqAsk(g, ctx)}
@@ -249,10 +257,23 @@
     L.xqAsking = asking;
     if (ml && L.xqListed !== g.moves.length) { L.xqListed = g.moves.length; ml.scrollTop = ml.scrollHeight; }
 
+    // Sắp hết giờ (chỉ báo cho người đang tới lượt): còn 1 phút, 30 giây cả ván thì nhắc một lần,
+    // 10 giây cuối của nước này hoặc cả ván thì viền bàn đỏ và đếm ngược ở khoảng sông. Ô này không chặn bấm quân.
+    const warn = area.querySelector('.xq-warn');
+    const setWarn = (sec, text) => {
+      const v = sec ? `${sec}` : '';
+      if (warn.dataset.sec === v) return;
+      warn.dataset.sec = v;
+      warn.classList.toggle('on', !!sec);
+      warn.innerHTML = sec ? `<span><b>${sec}</b> ${text}</span>` : '';
+    };
+    if (!g.timeLeft || g.phase !== 'playing' || !myTurn) { setWarn(0); L.xqTotal = null; }
+
     // Đồng hồ chạy tại chỗ, không vẽ lại cả bàn.
     if (g.timeLeft && g.phase === 'playing') {
-      const t0 = Date.now(), base = { ...g.timeLeft }, col = g.turnColor;
-      let lastSec = null;
+      // Tính từ lúc nhận tin máy chủ, không phải lúc vẽ lại (chọn quân cũng vẽ lại), kẻo đồng hồ nhảy ngược.
+      if (L.xqG !== g) { L.xqG = g; L.xqAt = Date.now(); }
+      const t0 = L.xqAt, base = { ...g.timeLeft }, col = g.turnColor;
       const tick = () => {
         const el = area.querySelector(`.xq-clock[data-col="${col}"]`);
         if (!el) return clearInterval(L.xqClock);
@@ -261,9 +282,20 @@
         el.classList.toggle('low', left < 30000);
         const mv = area.querySelector('.xq-mv'), step = Math.max(0, g.moveLeft - (Date.now() - t0)), near = Math.min(left, step);
         if (mv) { mv.textContent = `${Math.ceil(step / 1000)}s`; mv.classList.toggle('low', step < 10000); }
+        if (!myTurn) return;
+        const crossed = L.xqTotal == null ? null : [60, 30].find((s) => L.xqTotal > s * 1000 && left <= s * 1000);
+        L.xqTotal = left;
+        if (crossed) {
+          ctx.toast(`Bạn chỉ còn ${crossed === 60 ? '1 phút' : '30 giây'} cho cả ván!`);
+          if (window.Sound) window.Sound.play('warn');
+        }
         const sec = Math.ceil(near / 1000);
-        if (near < 10000 && myTurn && sec !== lastSec && near > 0) window.Sound && window.Sound.play('click');
-        lastSec = sec;
+        setWarn(near <= 10000 ? sec : 0, left <= step ? 'giây cho cả ván' : 'giây cho nước này');
+        if (sec > 0 && sec <= 10 && sec !== L.xqSec) {
+          if (window.Sound) window.Sound.play(sec === 10 ? 'warn' : sec <= 3 ? 'tickHi' : 'tick');
+          if ((sec === 10 || sec <= 3) && navigator.vibrate) navigator.vibrate(sec === 10 ? [120, 80, 120] : 80);
+        }
+        L.xqSec = sec;
       };
       tick();
       L.xqClock = setInterval(tick, 250);
@@ -360,10 +392,11 @@
   // Nhịp lật bài xì dách: nhà cái lật mỗi lá XD_STEP giây, sau đó xét từng nhà XD_CHECK giây.
   const XD_STEP = 1.3, XD_CHECK = 2;
   function xdTimeline(g) {
-    const n = (g.dealer && g.dealer.cards.length) || 2;
+    // Nhà cái đã mở bài ai đó thì bài nhà cái lộ sẵn, chỉ còn đi xét những nhà chưa mở.
+    const n = g.unopened.length < g.players.length ? 1 : g.dealer.cards.length || 2;
     const afterDealer = XD_STEP * (n - 1) + 1.4;
     const check = (i) => afterDealer + i * XD_CHECK;
-    const np = (g.players || []).length;
+    const np = g.unopened.length;
     const end = check(np);
     const marks = [];
     for (let i = 1; i < n; i++) marks.push(XD_STEP * i);
@@ -390,6 +423,7 @@
       const d = t.dataset, input = area.querySelector('#xdBet');
       if (d.cai) ctx.act({ type: 'opts', cai: d.cai });
       else if (d.stack) ctx.act({ type: 'opts', stack: +d.stack });
+      else if (d.open) ctx.act({ type: 'open', pid: d.open });
       else if (d.q) input.value = d.q;
       else if ('bet' in d) ctx.act({ type: 'bet', amount: +input.value });
       else if ('stop' in d) { if (confirm('Dừng trận này? Không ai thắng, xu góp hũ được trả lại.')) ctx.act({ type: 'stop' }); } else for (const k of ['deal', 'hit', 'stand']) if (k in d) ctx.act({ type: k });
@@ -405,42 +439,44 @@
     const since = showing && L.revealAt ? (Date.now() - L.revealAt) / 1000 : 99;
     const T = xdTimeline(g);
     const anim = (delay) => (since < delay + 1 ? ` reveal" style="animation-delay:${(delay - since).toFixed(2)}s` : '');
+    const shown = g.unopened.length < g.players.length; // đã mở bài ít nhất một nhà
     const inGame = g.players.includes(ctx.me), isCai = g.cai === ctx.me;
     const caiName = isCai ? 'bạn' : esc(g.caiName);
     const checking = showing && since >= T.afterDealer && since < T.end
-      ? g.players.findIndex((p, i) => since >= T.check(i) && since < T.check(i) + XD_CHECK) : -1;
+      ? g.unopened.findIndex((p, i) => since >= T.check(i) && since < T.check(i) + XD_CHECK) : -1;
     const clock = g.left != null ? ' <span class="xd-left"></span>' : '';
     if (g.phase === 'ended') ctx.status(`<b>${esc(g.result.text)}</b>`);
     else if (g.phase === 'betting') ctx.status(`Ván ${g.round}: ${isCai ? 'chờ các nhà con đặt cược' : inGame ? (g.bets[ctx.me] ? 'đã đặt, chờ người khác' : '<b>đặt cược đi nào</b>') : 'các nhà đang đặt cược'}${clock}`);
-    else if (g.phase === 'playing') ctx.status((g.turn === ctx.me ? `<b>${isCai ? 'Nhà cái tới lượt' : 'Tới lượt bạn'}:</b> rút thêm hay dằn?` : g.turn === g.cai ? `Nhà cái <b>${esc(g.caiName)}</b> đang rút bài` : `Lượt của <b>${esc(ctx.name(g.turn))}</b>`) + clock);
+    else if (g.phase === 'playing') ctx.status((g.turn === ctx.me ? `<b>${isCai ? 'Nhà cái tới lượt' : 'Tới lượt bạn'}:</b> ${!isCai ? 'rút thêm hay dằn?' : g.canOpen ? 'mở bài từng nhà, hoặc rút thêm' : `đủ ${g.caiMin} điểm mới được mở bài`}` : g.turn === g.cai ? `Nhà cái <b>${esc(g.caiName)}</b> đang ${shown ? 'mở bài từng nhà' : 'rút bài'}` : `Lượt của <b>${esc(ctx.name(g.turn))}</b>`) + clock);
     else if (since < T.afterDealer) ctx.status('<b>Nhà cái đang lật bài…</b> 🥁');
-    else if (checking >= 0) ctx.status(`<b>Nhà cái xét bài ${g.players[checking] === ctx.me ? 'bạn' : esc(ctx.name(g.players[checking]))}…</b> 👀`);
+    else if (checking >= 0) ctx.status(`<b>Nhà cái xét bài ${g.unopened[checking] === ctx.me ? 'bạn' : esc(ctx.name(g.unopened[checking]))}…</b> 👀`);
     else ctx.status('Xét xong, sắp qua ván mới.');
     // Vẽ lại đúng lúc chuyển bước (lật lá, xét từng nhà).
     if (showing && since < T.end + 1) {
-      const next = T.marks.concat(g.players.map((p, i) => T.check(i) + 1.1)).sort((x, y) => x - y).find((m) => m > since + 0.01);
+      const next = T.marks.concat(g.unopened.map((p, i) => T.check(i) + 1.1)).sort((x, y) => x - y).find((m) => m > since + 0.01);
       if (next !== undefined) L.xdTimer = setTimeout(() => L.revealAt && ctx.rerender(), (next - since) * 1000 + 30);
     }
     // Lộc còn lại chỉ đổi khi đã xét tới, để không lộ kết quả sớm.
     const chipsOf = (p, at) => g.chips[p] - (showing && since < at && g.res[p] ? g.res[p].net : 0);
-    const caiChips = chipsOf(g.cai, T.check(g.players.length - 1) + 1.1);
+    const caiChips = chipsOf(g.cai, T.check(g.unopened.length - 1) + 1.1);
     const crown = (p) => (g.phase === 'ended' && g.result.winners.includes(p) ? ' 🏆' : '');
     const dealer = `<div class="seat dealer-seat ${(showing && since < T.afterDealer) || g.turn === g.cai ? 'turn' : ''} ${caiChips ? '' : 'passed'}"><div class="nm">Nhà cái: ${caiName}${crown(g.cai)}</div>
       <div class="xd-chips">${caiChips ? loc(caiChips) : 'Cháy túi'}</div>
-      <div class="hand overlap">${g.dealer.cards.map((c, i) => cardHTML(c, 'sm' + (i > 0 && !isCai ? anim(XD_STEP * i) : ''))).join('')}</div>
-      ${g.dealer.info ? `<div class="sub2 big-info${isCai ? '' : anim(T.afterDealer - 0.5)}">${esc(g.dealer.info)}</div>` : ''}</div>`;
+      <div class="hand overlap">${g.dealer.cards.map((c, i) => cardHTML(c, 'sm' + (i > 0 && !isCai && !shown ? anim(XD_STEP * i) : ''))).join('')}</div>
+      ${g.dealer.info ? `<div class="sub2 big-info${isCai || shown ? '' : anim(T.afterDealer - 0.5)}">${esc(g.dealer.info)}</div>` : ''}</div>`;
     const seats = g.cons.map((p) => {
-      const idx = g.players.indexOf(p), at = T.check(Math.max(0, idx));
-      const h = g.hands[p], r = open && g.res && g.res[p], left = chipsOf(p, at + 1.1);
+      const o = g.opened[p], idx = g.unopened.indexOf(p), at = o ? -9 : T.check(Math.max(0, idx));
+      const h = g.hands[p], r = open ? g.res && g.res[p] : o, left = chipsOf(p, at + 1.1);
       return `<div data-key="${p}" class="seat ${g.turn === p || (idx >= 0 && checking === idx) ? 'turn' : ''} ${idx >= 0 && checking === idx ? 'xd-checking' : ''} ${left ? '' : 'passed'}">
         <div class="nm">${esc(ctx.name(p))}${p === ctx.me ? ' (bạn)' : ''}${crown(p)}</div>
         <div class="xd-chips">${left ? loc(left) : 'Hết lộc'}</div>
-        ${idx < 0 ? '' : `<div class="sub2">${g.bets[p] ? `Cược ${Number(g.bets[p]).toLocaleString('vi-VN')}` : 'Chưa đặt'}</div>`}
+        ${!g.players.includes(p) ? '' : `<div class="sub2">${g.bets[p] ? `Cược ${Number(g.bets[p]).toLocaleString('vi-VN')}` : 'Chưa đặt'}</div>`}
         ${h ? `<div class="hand overlap">${showing && p !== ctx.me && since < at
     ? h.cards.map(() => cardHTML(null, 'sm')).join('') // chưa tới lượt xét: vẫn úp
     : h.cards.map((c, k) => cardHTML(c, 'sm' + (p !== ctx.me ? anim(at + 0.15 * k) : ''))).join('')}</div>` : ''}
         ${h && h.info ? `<div class="sub2${p !== ctx.me ? anim(at + 0.7) : ''}">${esc(h.info)}</div>` : ''}
         ${r ? `<div class="res ${resCls(r.net)}${anim(at + 1.1)}">${r.net ? `${r.net > 0 ? '+' : ''}${loc(r.net)}` : 'Hòa'}</div>` : g.status[p] === 'stand' && g.phase === 'playing' ? '<div class="sub2">Đã dằn</div>' : ''}
+        ${g.canOpen && !o && idx >= 0 ? `<button class="btn gold small xd-open" data-open="${p}" aria-label="Mở bài ${esc(ctx.name(p))}">Mở bài</button>` : ''}
       </div>`;
     }).join('');
     let mine = '';
@@ -454,7 +490,7 @@
     } else if (g.phase === 'playing' && g.turn === ctx.me) {
       const cards = isCai ? g.dealer.cards : g.hands[ctx.me].cards;
       mine = `<div class="hand">${cards.map((c) => cardHTML(c)).join('')}</div>
-        <div class="actions"><button class="btn gold" data-hit>Rút bài</button><button class="btn red" data-stand>Dằn</button></div>`;
+        <div class="actions"><button class="btn gold" data-hit>Rút bài</button><button class="btn red" data-stand ${isCai && !g.canOpen ? 'disabled' : ''}>${isCai ? (shown ? 'Mở hết còn lại' : 'Mở hết') : 'Dằn'}</button></div>`;
     } else if (!inGame && !isCai && !open) {
       mine = `<p class="muted" style="text-align:center">${g.cons.includes(ctx.me) ? 'Bạn hết lộc rồi, ngồi xem tới hết trận nhé.' : 'Bạn đang xem trận này.'}</p>`;
     }

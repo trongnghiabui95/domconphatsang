@@ -1,16 +1,17 @@
 'use strict';
-const SIZE = 15;
+const SIZE = 20;
 const WIN = 5;
 const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
 
 function checkWin(board, r, c) {
   const p = board[r][c];
   if (p === null || p === undefined) return null;
+  const size = board.length;
   for (const [dr, dc] of DIRS) {
     const line = [[r, c]];
     for (const sign of [1, -1]) {
       let rr = r + dr * sign, cc = c + dc * sign;
-      while (rr >= 0 && rr < SIZE && cc >= 0 && cc < SIZE && board[rr][cc] === p) {
+      while (rr >= 0 && rr < size && cc >= 0 && cc < size && board[rr][cc] === p) {
         line.push([rr, cc]);
         rr += dr * sign; cc += dc * sign;
       }
@@ -98,7 +99,7 @@ class Caro {
   botAction(pid) {
     if (this.players[this.turn] !== pid) return null;
     const me = this.turn, op = 1 - me;
-    if (this.moves.length === 0) return { type: 'move', r: 7, c: 7 };
+    if (this.moves.length === 0) return { type: 'move', r: SIZE / 2, c: SIZE / 2 };
     let best = null, bestScore = -1;
     for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
       if (this.board[r][c] !== null) continue;

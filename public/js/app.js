@@ -455,6 +455,7 @@
         const cnt = (g) => Object.values(g.hands || {}).reduce((t, h) => t + h.count, 0) + ((g.dealer && g.dealer.cards) || []).length;
         if (a.phase === b.phase && cnt(b) > cnt(a)) snd('card');
         if (JSON.stringify(a.bets) !== JSON.stringify(b.bets)) snd('chip');
+        if (a.opened && b.opened && Object.keys(b.opened).length > Object.keys(a.opened).length) snd('pop');
         break;
       }
       case 'baucua':

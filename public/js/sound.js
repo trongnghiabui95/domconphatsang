@@ -191,6 +191,10 @@
     chip: (t) => { tone(2400, t, 0.05, 0.25, 'square'); tone(3100, t + 0.03, 0.05, 0.18, 'square'); },
     shake: (t) => { for (let i = 0; i < 10; i++) noise(t + i * 0.06, 0.05, 0.5, sfxGain, 900 + Math.random() * 600, 2); },
     turn: (t) => { pluck(N.G5, t, 0.5, 0.4, sfxGain); pluck(N.C6, t + 0.1, 0.6, 0.4, sfxGain); },
+    // Đồng hồ cờ: gõ mỗi giây, 3 giây cuối gõ cao hơn, và tiếng báo sắp hết giờ.
+    tick: (t) => tone(1000, t, 0.07, 0.35, 'triangle'),
+    tickHi: (t) => tone(1500, t, 0.12, 0.5, 'triangle'),
+    warn: (t) => { tone(740, t, 0.16, 0.45, 'triangle'); tone(740, t + 0.2, 0.16, 0.45, 'triangle'); },
     pop: (t) => tone(500, t, 0.12, 0.4, 'sine', sfxGain, 1200),
     win: (t) => {
       ['C5', 'E5', 'G5', 'C6', 'G5', 'C6'].forEach((n, i) => pluck(N[n], t + i * 0.11, 0.7, 0.5, sfxGain));

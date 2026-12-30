@@ -1365,3 +1365,16 @@ body.rd-full .mascot, body.rd-full .lantern, body.rd-full #petals { display: non
 .xd-info { margin: 0 0 10px; text-align: center; font-size: 14px; color: var(--muted); }
 .xd-chips { font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
 .xd-left { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xd-open { margin-top: 8px; min-height: 44px; }
+
+/* Cờ tướng: cảnh báo 10 giây cuối. Viền đỏ quanh bàn, số đếm nằm ở khoảng sông, bấm xuyên qua được. */
+.xq-warn { display: none; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: 12px; }
+.xq-warn.on { display: grid; place-content: center; justify-items: center; box-shadow: 0 0 0 5px #e11d2e; animation: xqWarn 1s ease-in-out infinite; }
+.xq-warn span { padding: 3px 14px; border-radius: 999px; background: #c1121f; color: #fff; font-size: 15px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.xq-warn b { font-size: 24px; font-variant-numeric: tabular-nums; }
+@keyframes xqWarn { 50% { box-shadow: 0 0 0 9px #e11d2e; } }
+@media (prefers-reduced-motion: reduce) { .xq-warn.on { animation: none; } }
+
+/* Caro 20 x 20: màn hình hẹp thì giữ ô đủ to để bấm và vuốt ngang */
+.caro-scroll { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; border-radius: 10px; }
+.caro-scroll .caro { min-width: 560px; }
