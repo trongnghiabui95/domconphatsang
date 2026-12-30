@@ -9,6 +9,7 @@ Trang web chơi game ngày Tết nhiều người, giao diện đêm đom đóm 
 | --- | --- | --- |
 | ⭕ Cờ Caro | 2 | Bàn 30×30, đủ 5 quân liên tiếp là thắng. Có Đóm máy. |
 | 帥 Cờ Tướng | 2 | Đủ luật: cản mã, cản tượng, pháo ăn qua ngòi, lộ mặt tướng, chiếu bí. Có Đóm máy (tìm 3 nước). |
+| 🐯 Cờ Thú | 2 | Bàn 7×9 có sông, bẫy, hang. Mạnh ăn yếu, chuột ăn voi (voi không ăn chuột), sư tử và hổ nhảy sông; vào hang địch hoặc ăn hết quân là thắng, một thế lặp 3 lần là hòa. Có Đóm máy 3 mức. |
 | 🦀 Bầu Cua Tôm Cá | 1–8 | Chủ phòng làm nhà cái, mọi người đặt chip rồi chủ phòng mở bát. |
 | 🃏 Xì Dách | 1–6 | Đấu nhà cái máy. Xì bàn, xì dách, ngũ linh ăn gấp đôi; đủ 16 mới được dằn, quá 21 là quắc. |
 | ♠ Tiến Lên Miền Nam | 2–4 | Sảnh, đôi thông, tứ quý, chặt heo, cóng. Thiếu người thì thêm Đóm máy. |
@@ -56,7 +57,7 @@ server/
   index.js        Express + Socket.IO: tạo phòng, vào phòng, chat, thả cảm xúc
   rooms.js        Quản lý phòng, ghế ngồi, xu, chủ phòng, Đóm máy
   games/          Luật từng trò (máy chủ giữ toàn bộ luật, client không gian lận được)
-    caro.js  xiangqi.js  baucua.js  xidach.js  tienlen.js  phom.js  loto.js  vongquay.js  doangia.js  tracnghiem.js  duxuan.js  ran.js  sung.js  huc.js  bom.js  vo.js  brawl.js  live.js  quizdata.js  quizbank.js  cards.js
+    caro.js  xiangqi.js  cothu.js (kế thừa xiangqi.js, luật ở cothurules.js, máy ở cothuengine.js)  baucua.js  xidach.js  tienlen.js  phom.js  loto.js  vongquay.js  doangia.js  tracnghiem.js  duxuan.js  ran.js  sung.js  huc.js  bom.js  vo.js  brawl.js  live.js  quizdata.js  quizbank.js  cards.js
 public/
   index.html  css/style.css
   css/toy.css     Giao diện đồ chơi 3D ban đêm (màu, trang chủ, khung chung), ảnh ở img/toy
@@ -73,6 +74,7 @@ public/
   js/huc-core.js, js/games7.js  Vật lý và giao diện Húc Đóm
   js/bom-core.js, js/games8.js  Bản đồ và giao diện Đặt Bom Đóm
   js/vo-core.js, js/games9.js  Bảng đòn và giao diện Võ Đài Đóm
+  js/games10.js   Bàn và quân Cờ Thú (khung bàn cờ chung `chessTable` ở games.js), ảnh quân ở img/thu
   js/app.js       Sảnh, phòng, kết nối
 test/             node --test
 ```

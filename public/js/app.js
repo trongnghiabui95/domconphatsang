@@ -48,6 +48,7 @@
   const GAME_DESC = {
     caro: 'Xếp đủ 5 quân liền nhau',
     cotuong: 'Sở hà Hán giới, có máy đấu cùng',
+    cothu: 'Voi, hổ, báo, chuột tranh nhau vào hang địch, có máy đấu cùng',
     baucua: 'Chủ phòng làm cái, cả nhà đặt',
     xidach: 'Chủ phòng làm cái, ai hết tiền là thua',
     tienlen: 'Chặt heo, đôi thông, tứ quý',
@@ -104,7 +105,7 @@
   $('#avatarPick').onclick = (e) => { const b = e.target.closest('[data-a]'); if (b) { store.avatar = b.dataset.a; drawAvatars(); } };
   drawAvatars();
 
-  const PLAYERS = { caro: '2 người', cotuong: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người', tracnghiem: '1–10 người', duxuan: '2–4 người', ran: '1–10 người', sung: '1–10 người', huc: '1–10 người', bom: '1–8 người', vo: '1–2 người' };
+  const PLAYERS = { caro: '2 người', cotuong: '2 người', cothu: '2 người', baucua: '1–8 người', xidach: '1–6 người', tienlen: '2–4 người', phom: '2–4 người', loto: '1–12 người', vongquay: '1–4 người', doangia: '1–8 người', tracnghiem: '1–10 người', duxuan: '2–4 người', ran: '1–10 người', sung: '1–10 người', huc: '1–10 người', bom: '1–8 người', vo: '1–2 người' };
   let allRooms = [];
   let lobbyGame = null;
   // Tuyết rơi ở trang chủ Noel: hạt to rơi nhanh hơn hạt nhỏ cho có xa gần, điện thoại ít hạt hơn
@@ -398,7 +399,7 @@
   });
 
   for (const ev of ['cheer', 'boardPing']) socket.on(ev, (c) => {
-    if (!state || !['cotuong', 'caro'].includes(state.gameId)) return;
+    if (!state || !['cotuong', 'cothu', 'caro'].includes(state.gameId)) return;
     window.GameUI.xqCheer($('#gameArea'), state.game, store.pid, { ...c, color: colorOf(c.color) });
     snd(ev === 'cheer' ? 'pop' : 'hitmark');
   });
@@ -426,7 +427,7 @@
     if (a.phase !== b.phase && (b.phase === 'playing' || b.phase === 'betting')) snd(s.gameId === 'tienlen' || s.gameId === 'xidach' ? 'deal' : 'click');
     switch (s.gameId) {
       case 'caro': if (JSON.stringify(a.last) !== JSON.stringify(b.last) && b.last) snd('stone'); break;
-      case 'cotuong':
+      case 'cotuong': case 'cothu':
         if (b.ply !== a.ply && b.last) {
           setTimeout(() => snd(b.lastCap ? 'capture' : 'piece'), 330); // khi quân trượt tới nơi
           if (b.check && b.phase === 'playing') setTimeout(() => snd('check'), 450);
@@ -482,7 +483,7 @@
       if (key && key !== lastDice) local.justRolled = true;
       lastDice = key;
     }
-    if (s.gameId === 'cotuong' && g.turn !== store.pid) local.xqSel = null;
+    if ((s.gameId === 'cotuong' || s.gameId === 'cothu') && g.turn !== store.pid) local.xqSel = null;
     // Xì dách: hết mỗi ván thì nhà cái lật bài, đi xét từng nhà.
     if (s.gameId === 'xidach' && g.phase === 'reveal' && prevPhase !== 'reveal') local.revealAt = prevPhase ? Date.now() : null;
     if (prevPhase && prevPhase !== 'ended' && g.phase === 'ended') {
@@ -496,7 +497,7 @@
         local.coinHold = { until: Date.now() + hold, map: Object.fromEntries(((prevState && prevState.members) || []).map((m) => [m.id, m.coins])) };
         setTimeout(() => state && render(), hold + 50);
       }
-      // Caro, cờ tướng hòa: không báo thua.
+      // Caro, cờ tướng, cờ thú hòa: không báo thua.
       const isDraw = 'winner' in g && g.winner == null && !g.results;
       const mine = g.results && g.results[store.pid];
       const net = typeof mine === 'number' ? mine : mine && mine.net;

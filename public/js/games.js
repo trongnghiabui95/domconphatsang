@@ -120,11 +120,11 @@
   const mmss = (ms) => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
   // Chủ bàn chọn độ khó của Đóm máy khi chưa vào ván.
   const XQ_LV_NOTE = { de: 'nghĩ 2 nước, hay đi lỏng', vua: 'tính 4 nước, biết khai cuộc', kho: 'tính sâu 7–9 nước, biết khai cuộc' };
-  function xqLevelBar(g, ctx) {
+  function xqLevelBar(g, ctx, note) {
     if (!g.clocks || g.phase === 'playing') return '';
     const host = ctx.isHost, me = ctx.member(ctx.me), pick = host || !!(me && me.seat);
     const clocks = g.clocks || [], cur = clocks.find((k) => k.minutes === g.minutes);
-    return `<div class="tp-bar xq-lv">${g.levels ? `<div class="tp-head"><b>Độ khó Đóm máy</b><span class="muted">${esc(XQ_LV_NOTE[g.level] || '')}</span></div>
+    return `<div class="tp-bar xq-lv">${g.levels ? `<div class="tp-head"><b>Độ khó Đóm máy</b><span class="muted">${esc((note || XQ_LV_NOTE)[g.level] || '')}</span></div>
       <div class="tp-chips">${Object.entries(g.levels).map(([k, n]) => `<button class="tp-chip ${g.level === k ? 'on' : ''}" data-lv="${k}" ${host ? '' : 'disabled'}>${k === 'kho' ? '🔥 ' : ''}${esc(n)}</button>`).join('')}</div>` : ''}
       ${cur ? `<div class="tp-head"${g.levels ? ' style="margin-top:8px"' : ''}><b>⏱️ Chọn loại giờ</b><span class="muted">${cur.minutes ? `mỗi bên tổng ${cur.minutes} phút, mỗi nước tối đa ${cur.move} giây, quá giờ là thua` : 'đánh thong thả'}</span></div>
       <div class="tp-chips">${clocks.map((k) => `<button class="tp-chip ${g.minutes === k.minutes ? 'on' : ''}" data-clk="${k.minutes}" ${pick ? '' : 'disabled'}>${k.minutes ? `${k.minutes} phút <small>· ${k.move}s/nước</small>` : 'Không giới hạn'}</button>`).join('')}</div>` : ''}</div>`;
@@ -142,9 +142,9 @@
   function xqCheer(area, g, me, { emoji, name, color, ...ping }) {
     const box = area.querySelector('.xq-fx');
     if (!box) return;
-    const rows = g.size || 10, cols = g.size || 9, last = g.last && g.last.slice(-2); // caro có g.size, cờ tướng 10 x 9
+    const rows = g.rows || g.size || 10, cols = g.cols || g.size || 9, last = g.last && g.last.slice(-2); // caro có g.size, cờ thú có g.rows và g.cols, cờ tướng 10 x 9
     let [r, c] = !emoji ? [ping.r, ping.c] : last || [(rows - 1) / 2, (cols - 1) / 2];
-    if (!g.size && g.players && g.players[1] === me) { r = 9 - r; c = 8 - c; }
+    if (!g.size && g.players && g.players[1] === me) { r = rows - 1 - r; c = cols - 1 - c; }
     while (box.children.length >= 8) box.firstChild.remove();
     const el = document.createElement('span');
     el.className = emoji ? 'xq-cheer' : 'xq-ping';
@@ -196,21 +196,36 @@
     else ctx.act(ask ? { type: 'ask', what: ask } : ans === 'cancel' ? { type: 'cancelAsk' } : { type: 'answer', ok: ans === 'yes' });
     return true;
   }
-  function cotuong(area, g, ctx) {
+  // Hình dáng riêng của cờ tướng. Cờ thú (games10.js) dùng chung khung bàn cờ này với bộ hình khác.
+  const XQ_SKIN = {
+    rows: 10, cols: 9, cls: '', board: xqBoardSVG, names: XQ_VI, side: { r: 'Đỏ', b: 'Đen' },
+    wait: () => '',
+    face: (p) => `<span>${XQ[p.c][p.t]}</span>`,
+    cap: (p) => `<i class="cap-${p.c}">${XQ[p.c][p.t]}</i>`,
+    dot: { r: '帥', b: '將' },
+    alarm: (p, r, c, g) => p.t === 'K' && p.c === g.turnColor, // quân cần nháy đỏ khi g.check
+    checkText: 'Chiếu tướng!', shout: 'CHIẾU!',
+    endShout: (res) => (/bí/.test(res) ? 'CHIẾU BÍ!' : null),
+    side2: () => '',
+  };
+  const cotuong = (area, g, ctx) => chessTable(area, g, ctx, XQ_SKIN);
+  function chessTable(area, g, ctx, K) {
+    const { rows, cols } = K;
     const [red, black] = g.players || [];
     const L = ctx.local;
     clearInterval(L.xqClock);
+    if (L.xqRoom !== ctx.code) { L.xqRoom = ctx.code; L.xqIds = L.xqSel = null; L.xqPly = undefined; } // sang bàn khác thì quên bàn cũ
     if (g.phase === 'waiting') {
       ctx.status('Cần 2 người ngồi bàn. Chủ phòng bấm <b>Bắt đầu</b> (có thể đấu với Đóm máy).');
       L.xqIds = null; L.xqPly = undefined;
-      patch(area, `${xqLevelBar(g, ctx)}<div class="xq-wrap wait"><div class="xq"><div class="xq-bg" data-still="bg0">${xqBoardSVG()}</div></div></div>`);
+      patch(area, `${xqLevelBar(g, ctx, K.note)}<div class="xq-wrap wait ${K.cls}"><div class="xq ${K.cls}"><div class="xq-bg" data-still="bg0">${K.board()}</div></div></div>${K.wait()}`);
       area.onclick = (e) => xqLevelClick(e, ctx);
       return;
     }
-    const flip = ctx.me === black; // người cầm quân đen nhìn từ phía mình
+    const flip = ctx.me === black; // người đi sau nhìn từ phía mình
     const pos = (r, c) => {
-      const rr = flip ? 9 - r : r, cc = flip ? 8 - c : c;
-      return `left:${((cc + 0.5) / 9) * 100}%;top:${((rr + 0.5) / 10) * 100}%`;
+      const rr = flip ? rows - 1 - r : r, cc = flip ? cols - 1 - c : c;
+      return `left:${((cc + 0.5) / cols) * 100}%;top:${((rr + 0.5) / rows) * 100}%`;
     };
     const sel = L.xqSel;
     const myTurn = g.turn === ctx.me;
@@ -234,31 +249,31 @@
     const sliding = now - (L.xqMoved || 0) < 400;
     let html = '';
     if (g.last) html += `<i class="xq-from" data-key="from${g.ply}" style="${pos(g.last[0], g.last[1])}"></i>`;
-    if (L.xqEat && now - L.xqEat.at < EAT_MS + 200) html += `<span class="pc ${L.xqEat.p.c} xq-eaten" data-key="eat${g.ply}" style="${pos(g.last[2], g.last[3])}"><span>${XQ[L.xqEat.p.c][L.xqEat.p.t]}</span></span>`;
-    for (let r = 0; r < 10; r++) for (let c = 0; c < 9; c++) {
+    if (L.xqEat && now - L.xqEat.at < EAT_MS + 200) html += `<span class="pc ${L.xqEat.p.c} xq-eaten" data-key="eat${g.ply}" style="${pos(g.last[2], g.last[3])}">${K.face(L.xqEat.p)}</span>`;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const p = g.board[r][c];
       if (!p) continue;
       const isLast = g.last && g.last[2] === r && g.last[3] === c;
-      const checked = g.check && g.phase === 'playing' && p.t === 'K' && p.c === g.turnColor;
+      const checked = g.check && g.phase === 'playing' && K.alarm(p, r, c, g);
       const cls = ['pc', p.c, sel && sel[0] === r && sel[1] === c ? 'sel' : '', isLast ? 'lastTo' : '', checked ? 'checked' : '', isLast && sliding ? 'sliding' : ''].join(' ');
-      html += `<button class="${cls}" data-key="${L.xqIds[r][c]}" style="${pos(r, c)}" data-r="${r}" data-c="${c}" title="${XQ_VI[p.t]}" aria-label="${XQ_VI[p.t]} ${p.c === 'r' ? 'đỏ' : 'đen'}"><span>${XQ[p.c][p.t]}</span></button>`;
+      html += `<button class="${cls}" data-key="${L.xqIds[r][c]}" style="${pos(r, c)}" data-r="${r}" data-c="${c}" title="${K.names[p.t]}" aria-label="${K.names[p.t]} ${K.side[p.c].toLowerCase()}">${K.face(p, r, c)}</button>`;
     }
     for (const m of targets) {
       html += `<button class="dot ${g.board[m[2]][m[3]] ? 'cap' : ''}" data-key="to${m.join('')}" style="${pos(m[2], m[3])}" data-to="${m[2]},${m[3]}" aria-label="Đi tới"></button>`;
     }
     if (g.phase === 'ended' && g.winner && L.xqEndShown !== g.ply) { L.xqEndShown = g.ply; L.xqShout = { at: now, ply: g.ply, end: true }; }
     if (L.xqShout && L.xqShout.ply === g.ply && now - L.xqShout.at < SHOUT_MS * (L.xqShout.end ? 1.7 : 1)) {
-      html += `<div class="xq-shout ${L.xqShout.end ? 'end' : ''}" data-key="s${g.ply}${L.xqShout.end ? 'e' : ''}">${!L.xqShout.end ? 'CHIẾU!' : /bí/.test(g.result) ? 'CHIẾU BÍ!' : /giờ|giây/.test(g.result) ? 'HẾT GIỜ!' : 'HẾT VÁN'}</div>`;
+      html += `<div class="xq-shout ${L.xqShout.end ? 'end' : ''}" data-key="s${g.ply}${L.xqShout.end ? 'e' : ''}">${!L.xqShout.end ? K.shout : K.endShout(g.result) ? K.endShout(g.result) : /giờ|giây/.test(g.result) ? 'HẾT GIỜ!' : 'HẾT VÁN'}</div>`;
     }
 
     ctx.status(g.phase === 'ended' ? `<b>${esc(g.result)}</b>`
-      : `${myTurn ? '<b>Tới lượt bạn!</b>' : `Lượt <b>${esc(ctx.name(g.turn))}</b> (${g.turnColor === 'r' ? 'Đỏ' : 'Đen'})${ctx.member(g.turn) && ctx.member(g.turn).isBot ? ' · đang nghĩ… 🤔' : ''}`}${g.check ? ' · <span class="check-flag">Chiếu tướng!</span>' : ''}`);
+      : `${myTurn ? '<b>Tới lượt bạn!</b>' : `Lượt <b>${esc(ctx.name(g.turn))}</b> (${K.side[g.turnColor]})${ctx.member(g.turn) && ctx.member(g.turn).isBot ? ' · đang nghĩ… 🤔' : ''}`}${g.check ? ` · <span class="check-flag">${K.checkText}</span>` : ''}`);
 
     // Bảng tên + đồng hồ + quân đã ăn được của mỗi bên.
-    const capsBy = (col) => g.captured.filter((q) => q.c !== col).map((q) => `<i class="cap-${q.c}">${XQ[q.c][q.t]}</i>`).join('');
+    const capsBy = (col) => g.captured.filter((q) => q.c !== col).map(K.cap).join('');
     const score = g.score || {}, [sa, sb] = score.ids || g.players; // thứ tự cố định dù đổi quân mỗi ván
     const plate = (pid, col) => `<div class="xq-plate ${g.turnColor === col && g.phase === 'playing' ? 'on' : ''} ${col}">
-        <span class="xq-dot ${col}">${col === 'r' ? '帥' : '將'}</span>
+        <span class="xq-dot ${col}">${K.dot[col]}</span>
         <span class="nm">${esc(ctx.name(pid))}${pid === ctx.me ? ' (bạn)' : ''}</span>
         <b class="xq-score" title="Số ván đã thắng" aria-label="Đã thắng ${score[pid] || 0} ván">${score[pid] || 0}</b>
         <span class="xq-caps">${capsBy(col)}</span>
@@ -269,15 +284,15 @@
     const top = flip ? plate(red, 'r') : plate(black, 'b');
     const bottom = flip ? plate(black, 'b') : plate(red, 'r');
     const moves = g.moves.map((m, i) => (i % 2 === 0 ? `<li><b>${i / 2 + 1}.</b> <span class="mr">${esc(m.text)}</span>` : ` <span class="mb">${esc(m.text)}</span></li>`)).join('') + (g.moves.length % 2 ? '</li>' : '');
-    patch(area, `${xqLevelBar(g, ctx)}
+    patch(area, `${xqLevelBar(g, ctx, K.note)}
       <div class="xq-layout">
         <div class="xq-main">${top}
-          <div class="xq-wrap"><div class="xq ${g.check && g.phase === 'playing' ? 'in-check' : ''} ${watching ? 'watching' : ''}"><div class="xq-bg" data-still="bg${flip}">${xqBoardSVG(flip)}</div>${html}<div class="xq-fx" data-key="fx" data-still="" aria-hidden="true"></div><div class="xq-warn" data-key="warn" data-still="" aria-hidden="true"></div></div></div>
+          <div class="xq-wrap ${K.cls}"><div class="xq ${K.cls} ${g.check && g.phase === 'playing' ? 'in-check' : ''} ${watching ? 'watching' : ''}"><div class="xq-bg" data-still="bg${flip}">${K.board(flip)}</div>${html}<div class="xq-fx" data-key="fx" data-still="" aria-hidden="true"></div><div class="xq-warn" data-key="warn" data-still="" aria-hidden="true"></div></div></div>
           ${bottom}
           ${watching ? cheerBar() : ''}
           ${xqAsk(g, ctx)}
         </div>
-        <div class="xq-side"><div class="xq-tally"><span>${esc(ctx.name(sa))}</span><b>${score[sa] || 0} – ${score[sb] || 0}</b><span>${esc(ctx.name(sb))}</span>${score.draws ? `<small>Hòa ${score.draws}</small>` : ''}</div><h4>Biên bản</h4><ol class="xq-moves">${moves || '<li class="muted none">Chưa đi nước nào</li>'}</ol></div>
+        <div class="xq-side"><div class="xq-tally"><span>${esc(ctx.name(sa))}</span><b>${score[sa] || 0} – ${score[sb] || 0}</b><span>${esc(ctx.name(sb))}</span>${score.draws ? `<small>Hòa ${score.draws}</small>` : ''}</div><h4>Biên bản</h4><ol class="xq-moves">${moves || '<li class="muted none">Chưa đi nước nào</li>'}</ol>${K.side2()}</div>
       </div>`);
     const ml = area.querySelector('.xq-moves');
     const asking = g.offer && g.offer.from !== ctx.me && g.canAsk ? `${g.offer.type}${g.ply}` : null;
@@ -334,8 +349,8 @@
       if (cheer) return say('cheer', { emoji: cheer.dataset.cheer });
       if (watching && e.target.closest('.xq')) {
         const q = area.querySelector('.xq-fx').getBoundingClientRect(), cell = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v * n)));
-        let r = cell((e.clientY - q.top) / q.height, 10), c = cell((e.clientX - q.left) / q.width, 9);
-        if (flip) { r = 9 - r; c = 8 - c; }
+        let r = cell((e.clientY - q.top) / q.height, rows), c = cell((e.clientX - q.left) / q.width, cols);
+        if (flip) { r = rows - 1 - r; c = cols - 1 - c; }
         return say('boardPing', { r, c });
       }
       if (xqLevelClick(e, ctx) || resignClick(e, ctx) || xqAskClick(e, g, ctx) || !myTurn) return;
@@ -587,5 +602,5 @@
     };
   }
 
-  window.GameUI = { caro, cotuong, xqCheer, baucua, xidach, tienlen, esc, cardHTML, intro, fanHTML };
+  window.GameUI = { caro, cotuong, chessTable, xqCheer, baucua, xidach, tienlen, esc, cardHTML, intro, fanHTML };
 })();
