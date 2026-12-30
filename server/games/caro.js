@@ -1,5 +1,5 @@
 'use strict';
-const SIZE = 20;
+const SIZE = 30;
 const WIN = 5;
 const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
 

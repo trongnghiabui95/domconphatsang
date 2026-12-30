@@ -26,35 +26,43 @@
     const [p0, p1] = g.players || [];
     if (g.phase === 'waiting') {
       ctx.status('Cần 2 người ngồi bàn. Chủ phòng bấm <b>Bắt đầu</b> (có thể thêm Đóm máy).');
-      patch(area, xqLevelBar(g, ctx) + intro(`<div class="intro-caro">${[1, 0, 2, 0, 1, 2, 2, 1, 1].map((v) => `<i class="${v === 1 ? 'x' : 'o'}">${v === 1 ? MARK_X : v === 2 ? MARK_O : ''}</i>`).join('')}</div>`, 'Bàn cờ caro 20×20, ai xếp đủ <b>5 quân liên tiếp</b> trước là thắng.'));
+      patch(area, xqLevelBar(g, ctx) + intro(`<div class="intro-caro">${[1, 0, 2, 0, 1, 2, 2, 1, 1].map((v) => `<i class="${v === 1 ? 'x' : 'o'}">${v === 1 ? MARK_X : v === 2 ? MARK_O : ''}</i>`).join('')}</div>`, 'Bàn cờ caro 30×30, ai xếp đủ <b>5 quân liên tiếp</b> trước là thắng.'));
       area.onclick = (e) => xqLevelClick(e, ctx);
       return;
     }
     const myTurn = g.turn === ctx.me;
     ctx.status(g.phase === 'ended' ? `<b>${esc(g.result)}</b>` : myTurn ? '<b>Tới lượt bạn!</b>' : `Đang chờ <b>${esc(ctx.name(g.turn))}</b>…`);
+    const seat = ctx.member(ctx.me), watching = !!seat && !seat.seat;
     const wl = new Set((g.winLine || []).map(([r, c]) => r * 100 + c));
     let cells = '';
     for (let r = 0; r < g.size; r++) for (let c = 0; c < g.size; c++) {
       const v = g.board[r][c];
       const last = g.last && g.last[0] === r && g.last[1] === c;
       const cls = [v === 0 ? 'x' : v === 1 ? 'o' : '', last ? 'last' : '', wl.has(r * 100 + c) ? 'wl' : ''].join(' ');
-      cells += `<button class="${cls}" data-key="${r}-${c}" data-r="${r}" data-c="${c}" ${v !== null || !myTurn ? 'disabled' : ''} aria-label="Hàng ${r + 1} cột ${c + 1}${v === 0 ? ', X' : v === 1 ? ', O' : ''}">${v === 0 ? MARK_X : v === 1 ? MARK_O : ''}</button>`;
+      cells += `<button class="${cls}" data-key="${r}-${c}" data-r="${r}" data-c="${c}" ${!watching && (v !== null || !myTurn) ? 'disabled' : ''} aria-label="Hàng ${r + 1} cột ${c + 1}${v === 0 ? ', X' : v === 1 ? ', O' : ''}">${v === 0 ? MARK_X : v === 1 ? MARK_O : ''}</button>`;
     }
     patch(area, `${xqLevelBar(g, ctx)}
       <div class="vs"><span class="p ${g.turn === p0 ? 'on' : ''}"><i class="vs-x">${MARK_X}</i> ${esc(ctx.name(p0))}</span><span class="v">vs</span><span class="p ${g.turn === p1 ? 'on' : ''}"><i class="vs-o">${MARK_O}</i> ${esc(ctx.name(p1))}</span></div>
-      <div class="caro-scroll"><div class="caro ${myTurn && g.phase === 'playing' ? (ctx.me === p0 ? 'me-x' : 'me-o') : ''} ${wl.size ? 'over' : ''}" style="grid-template-columns:repeat(${g.size},1fr)">${cells}</div></div>
+      <div class="caro-scroll"><div class="caro ${myTurn && g.phase === 'playing' ? (ctx.me === p0 ? 'me-x' : 'me-o') : ''} ${wl.size ? 'over' : ''} ${watching ? 'watching' : ''}" style="grid-template-columns:repeat(${g.size},1fr)">${cells}<div class="xq-fx" data-key="fx" data-still="" aria-hidden="true"></div></div></div>
+      ${watching ? cheerBar() : ''}
       ${g.phase === 'playing' && (g.players || []).includes(ctx.me) ? '<div class="actions"><button class="btn ghost small" data-resign>Xin thua</button></div>' : ''}`);
-    // Điện thoại: bàn rộng hơn màn hình thì vuốt ngang. Mở ván ở giữa bàn, nước mới nằm ngoài tầm nhìn thì cuộn tới.
+    // Điện thoại: bàn to hơn khung thì vuốt ngang dọc. Mở ván ở giữa bàn, nước mới nằm ngoài tầm nhìn thì cuộn tới.
     const box = area.querySelector('.caro-scroll'), key = g.last ? g.last.join() : 'start';
-    if (box.scrollWidth > box.clientWidth && (box.dataset.at !== key || ctx.local.caroBox !== box)) {
-      const cell = box.scrollWidth / g.size, x = g.last ? (g.last[1] + 0.5) * cell : box.scrollWidth / 2;
-      const seen = ctx.local.caroBox === box && g.last && x > box.scrollLeft + cell * 1.5 && x < box.scrollLeft + box.clientWidth - cell * 1.5;
-      if (!seen) box.scrollTo({ left: x - box.clientWidth / 2, behavior: ctx.local.caroBox === box ? 'smooth' : 'auto' });
+    const fresh = ctx.local.caroBox !== box;
+    if ((box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1) && (fresh || box.dataset.at !== key)) {
+      const cell = box.scrollWidth / g.size, at = g.last || [(g.size - 1) / 2, (g.size - 1) / 2];
+      const y = (at[0] + 0.5) * cell, x = (at[1] + 0.5) * cell, pad = cell * 1.5;
+      const seen = !fresh && x > box.scrollLeft + pad && x < box.scrollLeft + box.clientWidth - pad && y > box.scrollTop + pad && y < box.scrollTop + box.clientHeight - pad;
+      if (!seen) box.scrollTo({ left: x - box.clientWidth / 2, top: y - box.clientHeight / 2, behavior: fresh ? 'auto' : 'smooth' });
     }
     ctx.local.caroBox = box; box.dataset.at = key;
     area.onclick = (e) => {
       if (xqLevelClick(e, ctx) || resignClick(e, ctx)) return;
-      const b = e.target.closest('.caro button');
+      const cheer = e.target.closest('[data-cheer]'), b = e.target.closest('.caro button');
+      if (watching && (cheer || b)) {
+        ctx.socket.emit(cheer ? 'cheer' : 'boardPing', cheer ? { emoji: cheer.dataset.cheer } : { r: +b.dataset.r, c: +b.dataset.c }, (res) => { if (res && !res.ok) ctx.toast(res.error); });
+        return;
+      }
       if (b && !b.disabled) ctx.act({ type: 'move', r: +b.dataset.r, c: +b.dataset.c });
     };
   }
@@ -130,20 +138,40 @@
   const SHOUT_MS = 1600, EAT_MS = 600;
   // Khán giả thả cảm xúc: bật lên ở quân vừa đi (chưa ai đi thì giữa sông). Ping (có r, c): nháy đúng ô được bấm.
   const CHEERS = ['👏', '🔥', '😂', '😱', '🤔', '💀', '❤️', '😴'];
+  const cheerBar = () => `<div class="xq-cheers"><span>Bấm vào bàn cờ để ping một ô, hoặc cổ vũ nước vừa đi:</span>${CHEERS.map((e) => `<button data-cheer="${e}" aria-label="Thả ${e} lên bàn cờ">${e}</button>`).join('')}</div>`;
   function xqCheer(area, g, me, { emoji, name, color, ...ping }) {
     const box = area.querySelector('.xq-fx');
     if (!box) return;
-    let [r, c] = !emoji ? [ping.r, ping.c] : g.last ? [g.last[2], g.last[3]] : [4.5, 4];
-    if (g.players && g.players[1] === me) { r = 9 - r; c = 8 - c; }
+    const rows = g.size || 10, cols = g.size || 9, last = g.last && g.last.slice(-2); // caro có g.size, cờ tướng 10 x 9
+    let [r, c] = !emoji ? [ping.r, ping.c] : last || [(rows - 1) / 2, (cols - 1) / 2];
+    if (!g.size && g.players && g.players[1] === me) { r = 9 - r; c = 8 - c; }
     while (box.children.length >= 8) box.firstChild.remove();
     const el = document.createElement('span');
     el.className = emoji ? 'xq-cheer' : 'xq-ping';
     el.style.setProperty('--hue', color);
+    let x = ((c + 0.5) / cols) * 100, y = ((r + 0.5) / rows) * 100;
     // Lệch nhẹ mỗi cái một chỗ để không đè lên nhau; sát mép thì đẩy vào trong cho khỏi khuất.
-    el.style.left = !emoji ? `${((c + 0.5) / 9) * 100}%` : `${Math.max(9, Math.min(91, ((c + 0.5) / 9) * 100 + (Math.random() - 0.5) * 16))}%`;
-    el.style.top = !emoji ? `${((r + 0.5) / 10) * 100}%` : `${Math.max(20, ((r + 0.5) / 10) * 100 - Math.random() * 5)}%`;
-    if (!emoji && r < 1) el.classList.add('low'); // hàng trên cùng thì ghi tên phía dưới
-    el.innerHTML = `${emoji ? esc(emoji) : '<i></i>'}<small>${esc(name)}</small>`;
+    if (emoji) { x = Math.max(9, Math.min(91, x + (Math.random() - 0.5) * (g.size ? 6 : 16))); y = Math.max(g.size ? 8 : 20, y - Math.random() * 5); }
+    let arrow = '';
+    const view = box.closest('.caro-scroll');
+    if (view) {
+      // Bàn caro trên điện thoại chỉ thấy một phần: ở ngoài tầm nhìn thì hiện sát mép khung, ping thêm mũi tên chỉ hướng.
+      const w = box.clientWidth, h = box.clientHeight, m = 34, px = (x / 100) * w, py = (y / 100) * h;
+      const cx = Math.max(Math.min(m, w / 2), Math.min(w - m, Math.max(view.scrollLeft + m, Math.min(view.scrollLeft + view.clientWidth - m, px))));
+      const cy = Math.max(Math.min(m, h / 2), Math.min(h - m, Math.max(view.scrollTop + m, Math.min(view.scrollTop + view.clientHeight - m, py))));
+      const off = px < view.scrollLeft || px > view.scrollLeft + view.clientWidth || py < view.scrollTop || py > view.scrollTop + view.clientHeight;
+      if (off) {
+        x = (cx / w) * 100; y = (cy / h) * 100;
+        if (!emoji) { el.classList.add('far'); arrow = `<svg viewBox="0 0 24 24" style="transform:rotate(${Math.round((Math.atan2(py - cy, px - cx) * 180) / Math.PI)}deg)"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`; }
+      }
+      // Tên không bị mép khung cắt mất.
+      const sx = (x / 100) * w - view.scrollLeft;
+      if (sx < 64) el.classList.add('at-l'); else if (sx > view.clientWidth - 64) el.classList.add('at-r');
+      if (!emoji && (y / 100) * h - view.scrollTop < 60) el.classList.add('low');
+    } else if (!emoji && r < 1) el.classList.add('low'); // hàng trên cùng thì ghi tên phía dưới
+    el.style.left = `${x}%`;
+    el.style.top = `${y}%`;
+    el.innerHTML = `${emoji ? esc(emoji) : `<i>${arrow}</i>`}<small>${esc(name)}</small>`;
     el.addEventListener('animationend', (e) => { if (e.target === el) el.remove(); });
     box.appendChild(el);
   }
@@ -246,7 +274,7 @@
         <div class="xq-main">${top}
           <div class="xq-wrap"><div class="xq ${g.check && g.phase === 'playing' ? 'in-check' : ''} ${watching ? 'watching' : ''}"><div class="xq-bg" data-still="bg${flip}">${xqBoardSVG(flip)}</div>${html}<div class="xq-fx" data-key="fx" data-still="" aria-hidden="true"></div><div class="xq-warn" data-key="warn" data-still="" aria-hidden="true"></div></div></div>
           ${bottom}
-          ${watching ? `<div class="xq-cheers"><span>Bấm vào bàn cờ để ping một ô, hoặc cổ vũ nước vừa đi:</span>${CHEERS.map((e) => `<button data-cheer="${e}" aria-label="Thả ${e} lên bàn cờ">${e}</button>`).join('')}</div>` : ''}
+          ${watching ? cheerBar() : ''}
           ${xqAsk(g, ctx)}
         </div>
         <div class="xq-side"><div class="xq-tally"><span>${esc(ctx.name(sa))}</span><b>${score[sa] || 0} – ${score[sb] || 0}</b><span>${esc(ctx.name(sb))}</span>${score.draws ? `<small>Hòa ${score.draws}</small>` : ''}</div><h4>Biên bản</h4><ol class="xq-moves">${moves || '<li class="muted none">Chưa đi nước nào</li>'}</ol></div>

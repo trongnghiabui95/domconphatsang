@@ -223,3 +223,25 @@ test('cờ tướng: chỉ khán giả thả được cảm xúc lên bàn, cả
     await new Promise((r) => server.close(r));
   }
 });
+
+test('caro: khán giả ping được mọi ô trên bàn, người đang chơi thì không', async () => {
+  const { server, rooms } = createServer();
+  await new Promise((r) => server.listen(0, r));
+  const url = `http://localhost:${server.address().port}`;
+  const [a, b, c] = ['cping-a', 'cping-b', 'cping-c'].map((n) => client(url, n));
+  try {
+    const { code } = await a.call('create', { gameId: 'caro', name: 'An' });
+    await b.call('join', { code, name: 'Bình' }); await c.call('join', { code, name: 'Duy' });
+    assert.ok((await a.call('start')).ok);
+    const ping = new Promise((r) => a.once('boardPing', r));
+    assert.ok((await c.call('boardPing', { r: 29, c: 29 })).ok);
+    assert.deepEqual(await ping, { r: 29, c: 29, name: 'Duy', color: 2 });
+    assert.ok((await c.call('cheer', { emoji: '🔥' })).ok);
+    for (const bad of [{ r: 30, c: 0 }, { r: 0, c: -1 }, {}]) assert.match((await c.call('boardPing', bad)).error, /không có trên bàn/);
+    assert.match((await b.call('boardPing', { r: 1, c: 1 })).error, /khán giả/);
+  } finally {
+    for (const s of [a, b, c]) s.close();
+    for (const r of rooms.values()) r.dispose();
+    await new Promise((r) => server.close(r));
+  }
+});

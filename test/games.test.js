@@ -82,13 +82,15 @@ const xdRoom = (n, bots = false) => {
   return { members, said, hostId: 'p0', seats: () => members.filter((m) => m.seat), member: find, nameOf: (id) => find(id).name,
     coinsOf: (id) => find(id).coins, addCoins: (id, k) => { const m = find(id); if (m) m.coins += k; }, log: (t) => said.push(t) };
 };
+// Bộ bài cố định, để lúc chia nhà cái không tình cờ có xì dách làm hỏng thế bài bày sẵn.
+const xdFixed = () => { let x = 7; return () => { x = (x * 16807) % 2147483647; return x / 2147483647; }; };
 const xdSkip = (g) => { g.deadline = 0; g.tick(); };
 const xdSum = (g) => Object.values(g.chips).reduce((t, v) => t + v, 0);
 // Bày sẵn bài rồi cho nhà cái dằn để xét.
 const xdRig = (g, dealer, hands) => { g.dealer = cards(dealer); for (const [p, h] of Object.entries(hands)) g.hands[p] = cards(h); g.phase = 'playing'; g.turn = g.cai; };
 
 test('xì dách: chủ phòng làm cái, tự rút tự dằn, không được đặt cược', () => {
-  const g = new xd.XiDach(xdRoom(3)); g.start();
+  const g = new xd.XiDach(xdRoom(3), xdFixed()); g.start();
   assert.equal(g.cai, 'p0'); assert.deepEqual(g.players, ['p1', 'p2']);
   assert.deepEqual(g.chips, { p0: 2000, p1: 1000, p2: 1000 });
   assert.throws(() => g.handle('p0', { type: 'bet', amount: 100 }), /Nhà cái không đặt/);
@@ -109,7 +111,7 @@ test('xì dách: chủ phòng làm cái, tự rút tự dằn, không được �
 });
 
 test('xì dách: nhà con hết lộc thì bị loại, nhà cái ăn hết thì thắng trận và ăn hũ', () => {
-  const room = xdRoom(3), g = new xd.XiDach(room); g.start();
+  const room = xdRoom(3), g = new xd.XiDach(room, xdFixed()); g.start();
   g.bets = { p1: 600, p2: 100 }; g.deal();
   xdRig(g, '14s 13s', { p1: '10d 9d', p2: '10c 8c' }); g.settle(); // xì dách ăn x2 nhưng không quá số lộc còn
   assert.deepEqual(g.chips, { p0: 3200, p1: 0, p2: 800 });
@@ -123,7 +125,7 @@ test('xì dách: nhà con hết lộc thì bị loại, nhà cái ăn hết thì
 });
 
 test('xì dách: nhà cái không đủ trả thì chia theo phần, cháy túi và nhà con giàu nhất thắng', () => {
-  const g = new xd.XiDach(xdRoom(3)); g.start();
+  const g = new xd.XiDach(xdRoom(3), xdFixed()); g.start();
   g.chips = { p0: 300, p1: 1900, p2: 1800 }; g.bets = { p1: 400, p2: 200 }; g.deal();
   xdRig(g, '10s 7s', { p1: '10d 9d', p2: '10c 8c' }); g.settle();
   assert.deepEqual(g.chips, { p0: 0, p1: 2100, p2: 1900 });
@@ -131,7 +133,7 @@ test('xì dách: nhà cái không đủ trả thì chia theo phần, cháy túi 
 });
 
 test('xì dách: Đóm máy làm cái, bỏ máy thì tự đặt và tự chơi, dừng trận hoàn xu', () => {
-  const room = xdRoom(1), g = new xd.XiDach(room);
+  const room = xdRoom(1), g = new xd.XiDach(room, xdFixed());
   assert.throws(() => g.start(), /làm nhà con/); assert.equal(room.members[0].coins, 1000);
   assert.throws(() => g.handle('p1', { type: 'opts', cai: 'may' }), /chủ phòng/);
   g.handle('p0', { type: 'opts', cai: 'may' }); g.handle('p0', { type: 'opts', stack: 500 }); g.start();
@@ -145,7 +147,7 @@ test('xì dách: Đóm máy làm cái, bỏ máy thì tự đặt và tự chơi
 });
 
 test('xì dách: nhà cái đủ 15 điểm mở từng nhà, chốt kết quả lúc mở rồi rút tiếp', () => {
-  const g = new xd.XiDach(xdRoom(4)); g.start();
+  const g = new xd.XiDach(xdRoom(4), xdFixed()); g.start();
   g.bets = { p1: 100, p2: 100, p3: 100 }; g.deal();
   xdRig(g, '10s 4h', { p1: '10d 6d', p2: '10c 8c', p3: '10h 9h' });
   assert.throws(() => g.handle('p0', { type: 'open', pid: 'p1' }), /ít nhất 15/);

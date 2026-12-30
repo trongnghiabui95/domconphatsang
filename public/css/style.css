@@ -1375,6 +1375,21 @@ body.rd-full .mascot, body.rd-full .lantern, body.rd-full #petals { display: non
 @keyframes xqWarn { 50% { box-shadow: 0 0 0 9px #e11d2e; } }
 @media (prefers-reduced-motion: reduce) { .xq-warn.on { animation: none; } }
 
-/* Caro 20 x 20: màn hình hẹp thì giữ ô đủ to để bấm và vuốt ngang */
-.caro-scroll { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; border-radius: 10px; }
-.caro-scroll .caro { min-width: 560px; }
+/* Caro 30 x 30: máy tính thấy trọn bàn; màn hình hẹp thì giữ ô đủ to để bấm và vuốt ngang dọc trong khung */
+.caro-scroll .caro { width: min(100%, 860px, max(690px, calc(100vh - 230px))); }
+@media (max-width: 760px) {
+  .caro-scroll { overflow: auto; max-height: 60vh; overscroll-behavior-x: contain; border-radius: 12px; }
+  .caro-scroll .caro { width: 800px; box-shadow: none; }
+}
+
+/* Caro: khán giả ping và cổ vũ trên bàn */
+.caro { position: relative; }
+.caro.watching button { cursor: crosshair; }
+.caro .xq-ping { width: 52px; }
+.caro .xq-ping i { box-shadow: 0 0 0 2px rgba(8, 12, 34, .7), 0 0 12px 2px var(--hue); }
+.caro .xq-ping.far i { display: grid; place-items: center; background: var(--hue); color: #fff; }
+.caro .xq-ping.far i::after { display: none; }
+.caro .xq-ping.far svg { width: 30px; height: 30px; }
+.caro .xq-ping small, .xq-ping small { color: #fff; }
+.caro .at-l small { left: 0; transform: none; align-self: flex-start; } .caro .at-r small { left: auto; right: 0; transform: none; align-self: flex-end; }
+.caro-scroll + .xq-cheers { margin-top: 12px; }

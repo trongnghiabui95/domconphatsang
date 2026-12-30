@@ -398,7 +398,7 @@
   });
 
   for (const ev of ['cheer', 'boardPing']) socket.on(ev, (c) => {
-    if (!state || state.gameId !== 'cotuong') return;
+    if (!state || !['cotuong', 'caro'].includes(state.gameId)) return;
     window.GameUI.xqCheer($('#gameArea'), state.game, store.pid, { ...c, color: colorOf(c.color) });
     snd(ev === 'cheer' ? 'pop' : 'hitmark');
   });

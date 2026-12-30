@@ -7,6 +7,7 @@ const express = require('express');
 const { Server } = require('socket.io');
 const { Room, GAMES, cleanName } = require('./rooms');
 const { LiveGame } = require('./games/live');
+const { SIZE: CARO_SIZE } = require('./games/caro');
 const MAX_ROOMS = 400;
 // Bàn cờ tướng cố định có cao thủ máy ngồi sẵn; mã không đổi nên link mời luôn dùng được.
 const MASTER = { code: '8888', name: 'NghiaBT', avatar: '🐉' };
@@ -42,6 +43,8 @@ function bucket(rate, burst) {
   };
 }
 const CHEERS = ['👏', '🔥', '😂', '😱', '🤔', '💀', '❤️', '😴'];
+// Bàn cờ cho khán giả ping và cổ vũ: [số hàng, số cột]
+const BOARDS = { cotuong: [10, 9], caro: [CARO_SIZE, CARO_SIZE] };
 const STICKERS = ['sang', 'bzz', 'tatden', 'lixi', 'ganh', 'chay', 'hoa', 'non', 'tinhtu', 'emgi', 'songgio', 'bacphan', 'thienly'];
 
 function createServer({ master = false } = {}) {
@@ -216,12 +219,12 @@ function createServer({ master = false } = {}) {
       io.to(`room:${room.code}`).emit('react', { emoji, name: room.nameOf(pid) });
     }, 'chat'));
 
-    // Khán giả tương tác lên bàn cờ tướng: thả cảm xúc ở nước vừa đi hoặc ping một ô.
+    // Khán giả tương tác lên bàn cờ (cờ tướng, caro): thả cảm xúc ở nước vừa đi hoặc ping một ô.
     // Người đang ngồi bàn thì không, và chỉ phát thoáng qua, không lưu.
     const allowCheer = bucket(2, 5);
     const fromCrowd = (ev, data) => {
       const room = currentRoom(), m = room.member(pid);
-      if (room.gameId !== 'cotuong') throw new Error('Trò này chưa có cổ vũ trên bàn');
+      if (!BOARDS[room.gameId]) throw new Error('Trò này chưa có cổ vũ trên bàn');
       if (!m || m.seat) throw new Error('Chỉ khán giả mới tương tác lên bàn cờ được');
       if (!allowCheer()) throw new Error('Từ từ thôi, để người ta còn nghĩ cờ');
       io.to(`room:${room.code}`).emit(ev, { ...data, name: m.name, color: room.colors.get(pid) });
@@ -231,7 +234,8 @@ function createServer({ master = false } = {}) {
       fromCrowd('cheer', { emoji });
     }));
     socket.on('boardPing', handler(({ r, c }) => {
-      if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r > 9 || c < 0 || c > 8) throw new Error('Ô này không có trên bàn');
+      const [rows, cols] = BOARDS[currentRoom().gameId] || [0, 0];
+      if (rows && !(Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < rows && c >= 0 && c < cols)) throw new Error('Ô này không có trên bàn');
       fromCrowd('boardPing', { r, c });
     }));
 
