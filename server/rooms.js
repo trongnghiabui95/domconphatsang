@@ -49,6 +49,7 @@ class Room {
     this.banned = new Map(); // pid -> hết hạn cấm vào lại
     this.dropTimers = new Map(); // pid -> [hẹn máy chơi thay, hẹn xóa khỏi phòng]
     this.disposed = false;
+    this.masterId = null; // cao thủ ngồi sẵn (bàn cố định), xem seatMaster
   }
 
   get meta() { return this.Game.meta; }
@@ -200,8 +201,18 @@ class Room {
     this.log(`${name} (máy) vào bàn`);
   }
 
+  // Cao thủ ngồi sẵn ở bàn cố định: người đầu tiên vào sẽ ngồi đối diện và làm chủ bàn.
+  seatMaster(name, avatar) {
+    this.masterId = 'bot-cao-thu';
+    this.hostId = this.masterId;
+    this.colors.set(this.masterId, this.freeColor());
+    this.members.push({ id: this.masterId, name, coins: START_COINS, isBot: true, connected: true, seat: true, avatar });
+    this.log(`Cao thủ ${name} (máy) đang chờ đối thủ`);
+  }
+
   kick(byPid, pid) {
     if (byPid !== this.hostId) throw new Error('Chỉ chủ phòng được mời ra');
+    if (pid === this.masterId) throw new Error(`${this.nameOf(pid)} giữ bàn này, không mời ra được`);
     if (this.playing()) throw new Error('Đang chơi, chờ hết ván');
     const m = this.member(pid);
     if (!m || pid === byPid) throw new Error('Không tìm thấy người này');
@@ -331,14 +342,14 @@ class Room {
       players: this.seats().length, max: this.meta.maxPlayers, watchers: this.members.length - this.seats().length,
       host: this.nameOf(this.hostId), playing: this.playing(),
       names: this.seats().map((m) => m.name).slice(0, 8),
-      createdAt: this.createdAt,
+      createdAt: this.createdAt, master: !!this.masterId,
       canSit: !this.playing() && this.seats().length < this.meta.maxPlayers,
     };
   }
 
   viewFor(pid) {
     return {
-      code: this.code, rid: this.rid, gameId: this.gameId, meta: this.meta, hostId: this.hostId, you: pid,
+      code: this.code, rid: this.rid, gameId: this.gameId, meta: this.meta, hostId: this.hostId, masterId: this.masterId, you: pid,
       members: this.members.map(({ id, name, coins, isBot, connected, seat, avatar, autoBot }) => ({ id, name, coins, isBot, connected, seat, avatar, autoBot })),
       chat: this.chat.slice(-40), colors: Object.fromEntries(this.colors),
       game: this.game.view(pid),

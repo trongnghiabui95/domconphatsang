@@ -105,12 +105,12 @@
   // Chủ bàn chọn độ khó của Đóm máy khi chưa vào ván.
   const XQ_LV_NOTE = { de: 'nghĩ 2 nước, hay đi lỏng', vua: 'tính 4 nước, biết khai cuộc', kho: 'tính sâu 7–9 nước, biết khai cuộc' };
   function xqLevelBar(g, ctx) {
-    if (!g.levels || g.phase === 'playing') return '';
+    if (!g.clocks || g.phase === 'playing') return '';
     const host = ctx.isHost, me = ctx.member(ctx.me), pick = host || !!(me && me.seat);
     const clocks = g.clocks || [], cur = clocks.find((k) => k.minutes === g.minutes);
-    return `<div class="tp-bar xq-lv"><div class="tp-head"><b>Độ khó Đóm máy</b><span class="muted">${esc(XQ_LV_NOTE[g.level] || '')}</span></div>
-      <div class="tp-chips">${Object.entries(g.levels).map(([k, n]) => `<button class="tp-chip ${g.level === k ? 'on' : ''}" data-lv="${k}" ${host ? '' : 'disabled'}>${k === 'kho' ? '🔥 ' : ''}${esc(n)}</button>`).join('')}</div>
-      ${cur ? `<div class="tp-head" style="margin-top:8px"><b>⏱️ Chọn loại giờ</b><span class="muted">${cur.minutes ? `mỗi bên tổng ${cur.minutes} phút, mỗi nước tối đa ${cur.move} giây, quá giờ là thua` : 'đánh thong thả'}</span></div>
+    return `<div class="tp-bar xq-lv">${g.levels ? `<div class="tp-head"><b>Độ khó Đóm máy</b><span class="muted">${esc(XQ_LV_NOTE[g.level] || '')}</span></div>
+      <div class="tp-chips">${Object.entries(g.levels).map(([k, n]) => `<button class="tp-chip ${g.level === k ? 'on' : ''}" data-lv="${k}" ${host ? '' : 'disabled'}>${k === 'kho' ? '🔥 ' : ''}${esc(n)}</button>`).join('')}</div>` : ''}
+      ${cur ? `<div class="tp-head"${g.levels ? ' style="margin-top:8px"' : ''}><b>⏱️ Chọn loại giờ</b><span class="muted">${cur.minutes ? `mỗi bên tổng ${cur.minutes} phút, mỗi nước tối đa ${cur.move} giây, quá giờ là thua` : 'đánh thong thả'}</span></div>
       <div class="tp-chips">${clocks.map((k) => `<button class="tp-chip ${g.minutes === k.minutes ? 'on' : ''}" data-clk="${k.minutes}" ${pick ? '' : 'disabled'}>${k.minutes ? `${k.minutes} phút <small>· ${k.move}s/nước</small>` : 'Không giới hạn'}</button>`).join('')}</div>` : ''}</div>`;
   }
   function xqLevelClick(e, ctx) {

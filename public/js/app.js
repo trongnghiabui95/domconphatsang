@@ -94,7 +94,9 @@
 
   /* -------- Sảnh -------- */
   $('#nameInput').value = store.name;
-  $('#nameInput').addEventListener('change', myName);
+  // Mở link mời mà chưa có tên: nhớ mã bàn, đặt tên xong là vào thẳng bàn đó.
+  let invited = null;
+  $('#nameInput').addEventListener('change', () => { if (myName() && invited) join(invited); });
   function drawAvatars() {
     $('#avatarBig').textContent = store.avatar;
     $('#avatarPick').innerHTML = avatars().map((a) => `<button role="radio" aria-checked="${a === store.avatar}" data-a="${a}">${a}</button>`).join('');
@@ -141,7 +143,8 @@
 
   // Vào nhanh từ trang chủ: ngồi vào bàn đông nhất còn ghế, bất kể trò nào.
   $('#quickHome').onclick = () => {
-    const r = allRooms.filter((x) => x.canSit).sort((x, y) => y.players - x.players)[0];
+    if (invited) { join(invited); return; }
+    const r = allRooms.filter((x) => x.canSit && !x.master).sort((x, y) => y.players - x.players)[0];
     if (r) join(r.code); else if (requireName()) toast('Chưa có bàn nào còn ghế, chọn một trò để mở bàn nhé!');
   };
 
@@ -182,7 +185,7 @@
   }
   $('#newTableBtn').onclick = createTable;
   $('#quickBtn').onclick = () => {
-    const r = roomsOf(lobbyGame).find((x) => x.canSit);
+    const r = roomsOf(lobbyGame).find((x) => x.canSit && !x.master);
     if (r) join(r.code); else createTable();
   };
   $('#tableList').onclick = (e) => {
@@ -199,6 +202,7 @@
   socket.on('rooms', (list) => { allRooms = list; drawGames(); drawLobby(); });
 
   function enterRoom(code) {
+    if (invited) { invited = null; $('#quickHome').textContent = 'Vào nhanh'; }
     history.replaceState(null, '', `?room=${code}`);
     document.body.classList.add('in-room');
     show('#room');
@@ -287,7 +291,7 @@
         ${!m.seat ? '<span class="tag">Xem</span>' : ''}
         ${m.id === starId ? '<span class="tag star" title="Giàu xu nhất phòng">⭐ Tinh tú</span>' : ''}
         <span class="xu">${shownCoins(m).toLocaleString('vi-VN')}</span>
-        ${ctx.isHost && m.id !== store.pid && (g.phase === 'waiting' || g.phase === 'ended') ? `<button class="kick" data-kick="${m.id}" title="Mời ra">✕</button>` : ''}
+        ${ctx.isHost && m.id !== store.pid && m.id !== state.masterId && (g.phase === 'waiting' || g.phase === 'ended') ? `<button class="kick" data-kick="${m.id}" title="Mời ra">✕</button>` : ''}
       </li>`).join(''));
     const me = memberOf(store.pid);
     $('#meBox').innerHTML = me ? `${esc(me.avatar)} ${esc(me.name)} · <span class="coins">${shownCoins(me).toLocaleString('vi-VN')} xu</span>` : '';
@@ -520,7 +524,13 @@
     // Tự vào lại phòng khi mở link mời, tải lại trang hoặc rớt mạng.
     const code = (state && state.code) || new URLSearchParams(location.search).get('room');
     if (code && /^\d{4}$/.test(code)) {
-      if (!store.name) { toast('Nhập tên rồi chọn trò để vào bàn nhé!'); return; }
+      if (!store.name) {
+        invited = code;
+        $('#quickHome').textContent = 'Vào bàn được mời';
+        $('#nameInput').focus();
+        toast('Nhập tên của bạn để vào bàn được mời nhé!');
+        return;
+      }
       socket.emit('join', { code, name: store.name, avatar: store.avatar, rid: (state && state.rid) || (store.rid.startsWith(`${code}:`) ? store.rid.slice(code.length + 1) : '') }, (r) => {
         if (!r.ok) { toast(r.error); backHome(); }
       });

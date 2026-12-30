@@ -2,6 +2,7 @@
 // Cờ tướng. Bàn 10 hàng x 9 cột; hàng 0 phía Đen (trên), hàng 9 phía Đỏ (dưới).
 // Quân: K tướng, A sĩ, E tượng, H mã, R xe, C pháo, P tốt.
 const { think, LEVELS } = require('./xqengine');
+const { askPro, warm } = require('./xqpro');
 const ROWS = 10, COLS = 9;
 const VALUE = { K: 10000, R: 90, C: 45, H: 40, E: 20, A: 20, P: 10 };
 
@@ -253,6 +254,7 @@ class Xiangqi {
     this.clock = this.minutes ? { r: this.minutes * 60000, b: this.minutes * 60000 } : null;
     this.limitOf = this.minutes;
     this.turnStart = Date.now();
+    if (this.players.includes(this.room.masterId)) warm();
   }
 
   // Thời gian còn lại của mỗi bên tính tới lúc này.
@@ -413,6 +415,7 @@ class Xiangqi {
 
   setLevel(pid, level) {
     if (pid !== this.room.hostId) throw new Error('Chỉ chủ phòng chọn mức máy');
+    if (this.room.masterId) throw new Error('Bàn này có cao thủ ngồi sẵn, không chỉnh mức được');
     if (!LEVELS[level]) throw new Error('Mức không hợp lệ');
     this.level = level;
     this.room.log(`Đóm máy cờ tướng chuyển sang mức ${LEVELS[level].name}`);
@@ -420,11 +423,22 @@ class Xiangqi {
 
   botOpts() { return { level: this.level, history: this.history.map((h) => h.m), legal: this.legal }; }
 
+  // Cao thủ nghĩ tối đa 4 giây, còn ít giờ thì nghĩ nhanh lại để không thua vì đồng hồ.
+  masterMove() {
+    const t = this.timeLeft();
+    const timeMs = t ? Math.round(Math.max(200, Math.min(4000, t[this.turn] / 25, this.moveLeft() / 4))) : 4000;
+    return askPro(this.history.map((h) => h.m), timeMs).then((move) => ({ move }));
+  }
+
   // Trả về Promise: phòng chờ máy nghĩ xong rồi mới đi.
   botAction(pid) {
     if (this.turnPlayer() !== pid) return null;
     const ply = this.history.length, board = this.board;
-    return askWorker(this.board, this.turn, this.botOpts()).then((r) => {
+    const fallback = () => (this.board === board && this.history.length === ply ? askWorker(this.board, this.turn, this.botOpts()) : null);
+    const asked = pid === this.room.masterId
+      ? this.masterMove().catch((e) => { console.error('Cao thủ cờ tướng lỗi, Đóm máy đi thay:', e.message); return fallback(); })
+      : fallback();
+    return asked.then((r) => {
       if (!r || this.phase !== 'playing' || this.turnPlayer() !== pid || this.history.length !== ply || this.board !== board) return null;
       const m = r.move;
       return { type: 'move', fr: m[0], fc: m[1], tr: m[2], tc: m[3] };
@@ -453,7 +467,7 @@ class Xiangqi {
       captured: (this.history || []).filter((h) => h.cap).map((h) => h.cap),
       lastCap: this.history && this.history.length ? this.history[this.history.length - 1].cap : null,
       ply: this.history ? this.history.length : 0,
-      levels: Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name])),
+      levels: this.room.masterId ? null : Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name])),
     };
   }
 }
