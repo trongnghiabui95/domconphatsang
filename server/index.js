@@ -8,6 +8,8 @@ const { Server } = require('socket.io');
 const { Room, GAMES, cleanName } = require('./rooms');
 const { LiveGame } = require('./games/live');
 const MAX_ROOMS = 400;
+// Bàn cờ tướng cố định có cao thủ máy ngồi sẵn; mã không đổi nên link mời luôn dùng được.
+const MASTER = { code: '8888', name: 'NghiaBT', avatar: '🐉' };
 
 // Mã phiên bản của giao diện: băm nội dung thư mục public. Lên bản mới là mã đổi.
 const PUBLIC = path.join(__dirname, '..', 'public');
@@ -42,7 +44,7 @@ function bucket(rate, burst) {
 const CHEERS = ['👏', '🔥', '😂', '😱', '🤔', '💀', '❤️', '😴'];
 const STICKERS = ['sang', 'bzz', 'tatden', 'lixi', 'ganh', 'chay', 'hoa', 'non', 'tinhtu', 'emgi', 'songgio', 'bacphan', 'thienly'];
 
-function createServer() {
+function createServer({ master = false } = {}) {
   const app = express();
   app.get('/js/version.js', (_req, res) => res.set('Cache-Control', 'no-store').type('js').send(`window.APP_VERSION = '${VERSION}';`));
   app.use(express.static(PUBLIC));
@@ -62,7 +64,7 @@ function createServer() {
     throw new Error('Chưa tìm được mã phòng trống, thử lại nhé');
   };
 
-  const lobbyList = () => [...rooms.values()].filter((r) => r.humans().length).map((r) => r.summary());
+  const lobbyList = () => [...rooms.values()].filter((r) => r.masterId || r.humans().length).map((r) => r.summary());
   // Gom các lần cập nhật sảnh sát nhau thành một lần gửi.
   let lobbyTimer = null;
   const broadcastLobby = () => {
@@ -79,6 +81,14 @@ function createServer() {
     broadcastLobby();
   };
 
+  const openMaster = () => {
+    const room = new Room(MASTER.code, 'cotuong', pushRoom);
+    room.stream = (ev, data) => io.to(`room:${MASTER.code}`).emit(ev, data);
+    room.seatMaster(MASTER.name, MASTER.avatar);
+    rooms.set(MASTER.code, room);
+  };
+  if (master) openMaster();
+
   // Phòng không còn ai: đóng sau 1 phút (hoặc sau khi hết thời gian giữ ghế cho người rớt mạng).
   const cleanup = (room) => {
     if (room.humans().length) return;
@@ -86,7 +96,9 @@ function createServer() {
     setTimeout(() => {
       if (rooms.get(room.code) !== room || room.humans().length) return;
       if (room.dropTimers.size && ms < Room.HOLD_MS) return cleanup(room);
-      room.dispose(); rooms.delete(room.code); broadcastLobby();
+      room.dispose(); rooms.delete(room.code);
+      if (room.masterId) openMaster(); // bàn cao thủ: dọn sạch rồi chờ người mới
+      broadcastLobby();
     }, ms).unref();
   };
 
@@ -163,7 +175,7 @@ function createServer() {
     socket.on('join', handler(({ code, name, avatar, watch, rid }) => {
       const room = rooms.get(String(code || '').trim());
       // rid khác nghĩa là máy chủ đã khởi động lại và mã này giờ là bàn khác.
-      if (!room || (rid && rid !== room.rid)) throw new Error('Bàn cũ đã đóng (máy chủ vừa khởi động lại), mời chọn bàn khác nhé');
+      if (!room || (rid && rid !== room.rid && !room.masterId)) throw new Error('Bàn cũ đã đóng (máy chủ vừa khởi động lại), mời chọn bàn khác nhé');
       if (socket.data.room !== room.code) leaveCurrent();
       room.join(pid, cleanName(name), String(avatar || '').slice(0, 8), !!watch);
       enter(room);
@@ -255,7 +267,7 @@ function createServer() {
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;
-  createServer().server.listen(port, () => console.log(`🎆 Đóm Con Phát Sáng chạy ở http://localhost:${port}`));
+  createServer({ master: true }).server.listen(port, () => console.log(`🎆 Đóm Con Phát Sáng chạy ở http://localhost:${port}`));
 }
 
-module.exports = { createServer, pidOf, VERSION };
+module.exports = { createServer, pidOf, VERSION, MASTER };

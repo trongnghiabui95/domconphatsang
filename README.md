@@ -24,6 +24,8 @@ Trang web chơi game ngày Tết nhiều người, giao diện đêm đom đóm 
 | 💣 Đặt Bom Đóm | 1–8 | Mê cung thùng gỗ: đặt bom phá thùng, nhặt đồ, bẫy nhau. Ván 3 phút. |
 | 🥋 Võ Đài Đóm | 1–2 | Đấu tay đôi nhìn ngang: 4 võ sĩ, đấm đá, thủ, nhảy, tuyệt chiêu; thắng 2 hiệp ăn hũ. Thiếu người có máy, người tới sau thay máy; người khác vào xem được. |
 
+🐉 **Bàn cao thủ:** phòng cờ tướng số `8888` luôn có máy tên NghiaBT ngồi sẵn, gửi link `/?room=8888` là vào đấu được. Máy dùng [Fairy-Stockfish](https://github.com/fairy-stockfish/fairy-stockfish.wasm) (GPL-3.0) chạy ở tiến trình riêng, lỗi thì Đóm máy đi thay (`server/games/xqpro.js`, đổi tên và mã ở `MASTER` trong `server/index.js`).
+
 Mỗi người vào phòng được lì xì **1.000 xu** để chơi; hết xu thì bấm "Xin lì xì". Xu chỉ để vui, không quy đổi thành tiền.
 
 > Sản phẩm của người hâm mộ, làm cho cộng đồng Đom Đóm vui Tết. Không liên kết chính thức với nghệ sĩ Jack – J97, không dùng hình ảnh hay lời bài hát của nghệ sĩ.
