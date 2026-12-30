@@ -1385,11 +1385,14 @@ body.rd-full .mascot, body.rd-full .lantern, body.rd-full #petals { display: non
 /* Caro: khán giả ping và cổ vũ trên bàn */
 .caro { position: relative; }
 .caro.watching button { cursor: crosshair; }
-.caro .xq-ping { width: 52px; }
-.caro .xq-ping i { box-shadow: 0 0 0 2px rgba(8, 12, 34, .7), 0 0 12px 2px var(--hue); }
+.caro .xq-ping { width: 26px; } /* vừa một ô */
+.caro .xq-ping i { border-width: 3px; box-shadow: 0 0 0 1px rgba(8, 12, 34, .6), 0 0 6px 1px var(--hue); }
+.caro .xq-ping i::after { inset: -3px; border-width: 2px; }
+.caro .xq-ping small { padding: 1px 6px; font-size: 10px; }
+.caro .xq-ping.far { width: 32px; }
 .caro .xq-ping.far i { display: grid; place-items: center; background: var(--hue); color: #fff; }
 .caro .xq-ping.far i::after { display: none; }
-.caro .xq-ping.far svg { width: 30px; height: 30px; }
+.caro .xq-ping.far svg { width: 19px; height: 19px; }
 .caro .xq-ping small, .xq-ping small { color: #fff; }
 .caro .at-l small { left: 0; transform: none; align-self: flex-start; } .caro .at-r small { left: auto; right: 0; transform: none; align-self: flex-end; }
 .caro-scroll + .xq-cheers { margin-top: 12px; }
