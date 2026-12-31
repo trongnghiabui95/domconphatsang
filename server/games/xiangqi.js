@@ -182,7 +182,7 @@ function bestMove(b, col, depth = 3) {
 // Đóm máy suy nghĩ trong luồng riêng (worker) để các bàn khác không bị khựng.
 let worker = null, reqId = 0;
 const pending = new Map();
-function askWorker(board, turn, opts) {
+function askWorker(engine, board, turn, opts) {
   try {
     if (!worker) {
       const { Worker } = require('worker_threads');
@@ -198,9 +198,9 @@ function askWorker(board, turn, opts) {
       worker.unref(); // gọi sau khi gắn 'message', vì gắn sự kiện đó sẽ giữ tiến trình lại
     }
     const id = ++reqId;
-    return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); worker.postMessage({ id, board, turn, opts }); });
+    return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); worker.postMessage({ id, engine, board, turn, opts }); });
   } catch (e) {
-    return Promise.resolve(think(board, turn, opts));
+    return Promise.resolve((engine === 'cothu' ? require('./cothuengine').think : think)(board, turn, opts));
   }
 }
 
@@ -230,22 +230,27 @@ const CLOCKS = [5, 10, 15, 0];
 const MAX_UNDO = 3; // mỗi bên mỗi ván
 const moveLimit = (minutes) => minutes * 6000;
 
+// Lớp này lo phần chung của cờ hai người: lượt đi, đồng hồ, xin đi lại, cầu hòa, tỷ số, Đóm máy.
+// Trò khác dùng lại thì kế thừa, thay `rules`, `engine` và `judge` (xem cothu.js).
 class Xiangqi {
   static meta = { id: 'cotuong', name: 'Cờ Tướng', minPlayers: 2, maxPlayers: 2, bots: true, icon: '帥' };
+  static engine = 'xq';
+  static rules = { initialBoard, legalMoves, inCheck, notation, evaluate };
+  get rules() { return this.constructor.rules; }
   constructor(room) { this.room = room; this.phase = 'waiting'; this.level = 'kho'; this.minutes = 10; this.scores = new Map(); }
 
   start() {
     this.players = this.room.seats().map((p) => p.id); // [đỏ, đen]
     this.round = (this.round || 0) + 1;
     if (this.round % 2 === 0) this.players.reverse();
-    this.board = initialBoard();
+    this.board = this.rules.initialBoard();
     this.turn = 'r';
     this.last = null;
     this.history = [];
     this.winner = null;
     this.result = null;
     this.phase = 'playing';
-    this.legal = legalMoves(this.board, this.turn);
+    this.legal = this.rules.legalMoves(this.board, this.turn);
     this.check = false;
     this.offer = null; // lời xin đang chờ: { type: 'undo' | 'draw', from }
     this.asked = {}; // nước thứ mấy đã xin, để không xin dồn dập
@@ -323,14 +328,19 @@ class Xiangqi {
       this.tickNow = true;
     }
     this.offer = null; // đã đi tiếp thì lời xin cũ hết hiệu lực
-    const text = notation(this.board, m);
+    const text = this.rules.notation(this.board, m);
     const piece = this.board[m[0]][m[1]];
     const cap = applyMove(this.board, m);
     this.last = m;
     this.history.push({ m, cap, text, c: piece.c });
     this.turn = this.turn === 'r' ? 'b' : 'r';
-    this.legal = legalMoves(this.board, this.turn);
-    this.check = inCheck(this.board, this.turn);
+    this.legal = this.rules.legalMoves(this.board, this.turn);
+    this.check = this.rules.inCheck(this.board, this.turn);
+    this.judge(pid);
+  }
+
+  // Xét thắng, hòa sau nước vừa đi của pid.
+  judge(pid) {
     if (this.legal.length === 0) {
       return this.finish(pid, `${this.room.nameOf(pid)} ${this.check ? 'chiếu bí' : 'vây hết nước'}, thắng ván!`);
     }
@@ -360,7 +370,7 @@ class Xiangqi {
     const foe = this.players[col === 'r' ? 1 : 0], m = this.room.member(foe);
     if (!m || !(m.isBot || m.autoBot)) return;
     // Máy luôn cho đi lại; chỉ nhận hòa khi ván đã dài và nó không hơn quân.
-    this.answer(foe, what === 'undo' || (this.history.length >= 40 && evaluate(this.board, col === 'r' ? 'b' : 'r') <= 15));
+    this.answer(foe, what === 'undo' || (this.history.length >= 40 && this.rules.evaluate(this.board, col === 'r' ? 'b' : 'r') <= 15));
   }
 
   answer(pid, ok) {
@@ -386,8 +396,8 @@ class Xiangqi {
     this.asked = {};
     this.turn = col;
     this.last = this.history.length ? this.history[this.history.length - 1].m : null;
-    this.legal = legalMoves(this.board, col);
-    this.check = inCheck(this.board, col);
+    this.legal = this.rules.legalMoves(this.board, col);
+    this.check = this.rules.inCheck(this.board, col);
     this.turnStart = Date.now();
     this.tickNow = true;
   }
@@ -410,7 +420,7 @@ class Xiangqi {
     minutes = Number(minutes);
     if (!CLOCKS.includes(minutes)) throw new Error('Giờ không hợp lệ');
     this.minutes = minutes;
-    this.room.log(minutes ? `${this.room.nameOf(pid)} chọn cờ ${minutes} phút: mỗi bên tổng ${minutes} phút, mỗi nước tối đa ${moveLimit(minutes) / 1000} giây` : 'Cờ tướng: không giới hạn giờ');
+    this.room.log(minutes ? `${this.room.nameOf(pid)} chọn cờ ${minutes} phút: mỗi bên tổng ${minutes} phút, mỗi nước tối đa ${moveLimit(minutes) / 1000} giây` : `${this.constructor.meta.name}: không giới hạn giờ`);
   }
 
   setLevel(pid, level) {
@@ -418,7 +428,7 @@ class Xiangqi {
     if (this.room.masterId) throw new Error('Bàn này có cao thủ ngồi sẵn, không chỉnh mức được');
     if (!LEVELS[level]) throw new Error('Mức không hợp lệ');
     this.level = level;
-    this.room.log(`Đóm máy cờ tướng chuyển sang mức ${LEVELS[level].name}`);
+    this.room.log(`Đóm máy ${this.constructor.meta.name.toLowerCase()} chuyển sang mức ${LEVELS[level].name}`);
   }
 
   botOpts() { return { level: this.level, history: this.history.map((h) => h.m), legal: this.legal }; }
@@ -434,7 +444,7 @@ class Xiangqi {
   botAction(pid) {
     if (this.turnPlayer() !== pid) return null;
     const ply = this.history.length, board = this.board;
-    const fallback = () => (this.board === board && this.history.length === ply ? askWorker(this.board, this.turn, this.botOpts()) : null);
+    const fallback = () => (this.board === board && this.history.length === ply ? askWorker(this.constructor.engine, this.board, this.turn, this.botOpts()) : null);
     const asked = pid === this.room.masterId
       ? this.masterMove().catch((e) => { console.error('Cao thủ cờ tướng lỗi, Đóm máy đi thay:', e.message); return fallback(); })
       : fallback();

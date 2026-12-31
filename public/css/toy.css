@@ -96,7 +96,7 @@ html[data-theme] button:focus-visible, html[data-theme] a:focus-visible { outlin
 /* Mỗi trò là một món đồ chơi đứng trong vũng sáng; trò đang có người chơi thì sáng hơn */
 html[data-theme] .game-grid { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 14px 0; margin-top: 18px; padding: 0; background: none; }
 html[data-theme] .game-card { grid-column: span 6; position: relative; display: block; min-height: 0; padding: 0 0 8px; border: 0; border-radius: 24px; background: none; box-shadow: none; color: var(--on); text-align: center; overflow: visible; transition: none; }
-html[data-theme] .game-card:nth-child(n+6):nth-child(-n+11) { grid-column: span 5; }
+html[data-theme] .game-card:nth-child(n+6) { grid-column: span 5; } /* 17 trò: 5, 6, 6 */
 html[data-theme] .game-card:hover { transform: none; box-shadow: none; }
 html[data-theme] .game-card::after { display: none; }
 html[data-theme] .game-card::before { content: ""; display: block; position: absolute; left: -4%; right: -4%; top: 26%; bottom: 10%; width: auto; height: auto; z-index: 0; background: radial-gradient(closest-side, rgba(255, 240, 150, .26), rgba(255, 240, 150, 0)); }
@@ -193,8 +193,9 @@ html[data-theme] .mascot .bubble { font-family: "Be Vietnam Pro", sans-serif; }
   html[data-theme] .bay::before { width: 112%; height: 112%; margin: -56%; }
   html[data-theme] .sky { width: 48%; left: 18%; top: -10px; margin: 0; } html[data-theme] .sky-cap { font-size: 13px; line-height: 1.2; }
   html[data-theme] .do1 { width: 27%; left: -8%; bottom: 38px; } html[data-theme] .do2 { display: none; }
-  html[data-theme] .game-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  html[data-theme] .game-card:nth-child(n):nth-child(n) { grid-column: auto; }
+  html[data-theme] .game-grid { grid-template-columns: repeat(20, minmax(0, 1fr)); }
+  html[data-theme] .game-card:nth-child(n):nth-child(n) { grid-column: span 5; }
+  html[data-theme] .game-card:nth-child(n):nth-child(-n+5) { grid-column: span 4; } /* 17 trò: 5, 4, 4, 4 */
 }
 @media (max-width: 640px) {
   html[data-theme] #home .profile { grid-template-columns: auto minmax(0, 1fr); margin-top: 20px; }
@@ -202,9 +203,9 @@ html[data-theme] .mascot .bubble { font-family: "Be Vietnam Pro", sans-serif; }
   html[data-theme] .sub { font-size: 15.5px; margin-top: 20px; text-wrap: balance; }
   html[data-theme] .game-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 0; margin-top: 8px; }
   html[data-theme] .game-card:nth-child(n):nth-child(n) { grid-column: span 2; }
-  html[data-theme] .game-card:nth-child(n):nth-child(-n+4) { grid-column: span 3; }
+  html[data-theme] .game-card:nth-child(n):nth-child(-n+2) { grid-column: span 3; } /* 17 trò: hai trò đầu to, còn lại 5 hàng ba */
   html[data-theme] .game-card b { font-size: 15.5px; } html[data-theme] .game-card small { font-size: 13px; }
-  html[data-theme] .game-card:nth-child(-n+4) b { font-size: 19px; }
+  html[data-theme] .game-card:nth-child(-n+2) b { font-size: 19px; }
   html[data-theme] .game-card .co { padding: 1px 7px; }
 }
 @media (prefers-reduced-motion: reduce) { .tuyet-roi { display: none; } html[data-theme] .bay, html[data-theme] .dd, html[data-theme] .sky.wish img { animation: none; } html[data-theme] .dd { opacity: .8; } html[data-theme] .game-card .gart { transition: none; } }

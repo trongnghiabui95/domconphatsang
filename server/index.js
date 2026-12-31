@@ -44,7 +44,7 @@ function bucket(rate, burst) {
 }
 const CHEERS = ['👏', '🔥', '😂', '😱', '🤔', '💀', '❤️', '😴'];
 // Bàn cờ cho khán giả ping và cổ vũ: [số hàng, số cột]
-const BOARDS = { cotuong: [10, 9], caro: [CARO_SIZE, CARO_SIZE] };
+const BOARDS = { cotuong: [10, 9], cothu: [9, 7], caro: [CARO_SIZE, CARO_SIZE] };
 const STICKERS = ['sang', 'bzz', 'tatden', 'lixi', 'ganh', 'chay', 'hoa', 'non', 'tinhtu', 'emgi', 'songgio', 'bacphan', 'thienly'];
 
 function createServer({ master = false } = {}) {
@@ -219,7 +219,7 @@ function createServer({ master = false } = {}) {
       io.to(`room:${room.code}`).emit('react', { emoji, name: room.nameOf(pid) });
     }, 'chat'));
 
-    // Khán giả tương tác lên bàn cờ (cờ tướng, caro): thả cảm xúc ở nước vừa đi hoặc ping một ô.
+    // Khán giả tương tác lên bàn cờ (cờ tướng, cờ thú, caro): thả cảm xúc ở nước vừa đi hoặc ping một ô.
     // Người đang ngồi bàn thì không, và chỉ phát thoáng qua, không lưu.
     const allowCheer = bucket(2, 5);
     const fromCrowd = (ev, data) => {
