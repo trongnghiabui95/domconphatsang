@@ -1,4 +1,4 @@
-/* Cờ thú: bàn gỗ và quân sơn mài dựng 3D sẵn (img/thu). Khung bàn cờ, đồng hồ, đi lại… dùng chung với cờ tướng (chessTable ở games.js). */
+/* Cờ thú: bàn gỗ và quân gỗ khắc dựng 3D sẵn (img/thu). Khung bàn cờ, đồng hồ, đi lại… dùng chung với cờ tướng (chessTable ở games.js). */
 (function () {
   const { chessTable } = window.GameUI;
   const NAME = { E: 'Voi', L: 'Sư tử', T: 'Hổ', P: 'Báo', W: 'Sói', D: 'Chó', C: 'Mèo', R: 'Chuột' };

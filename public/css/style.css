@@ -1402,7 +1402,7 @@ body.rd-full .mascot, body.rd-full .lantern, body.rd-full #petals { display: non
 .xq-wrap.ct.wait { width: min(100% - 14px, 300px); }
 .xq.ct { aspect-ratio: 7 / 9; }
 .xq.ct .xq-bg img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 12px; }
-/* Quân là ảnh đĩa sơn mài; ::before chỉ lo bóng đổ và vòng sáng */
+/* Quân là ảnh đĩa gỗ khắc; ::before chỉ lo bóng đổ và vòng sáng */
 .xq.ct .pc { width: 14.28%; border-radius: 0; background: none; box-shadow: none; --ring: transparent; }
 .xq.ct .pc::before { content: ""; position: absolute; inset: 5% 4% 3%; border-radius: 50%; box-shadow: 0 4px 6px 1px rgba(10, 4, 0, .6), 0 0 0 4px var(--ring), 0 0 16px 5px var(--ring); }
 .xq.ct .pc img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
