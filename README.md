@@ -74,7 +74,7 @@ public/
   js/huc-core.js, js/games7.js  Vật lý và giao diện Húc Đóm
   js/bom-core.js, js/games8.js  Bản đồ và giao diện Đặt Bom Đóm
   js/vo-core.js, js/games9.js  Bảng đòn và giao diện Võ Đài Đóm
-  js/games10.js   Bàn và quân Cờ Thú (khung bàn cờ chung `chessTable` ở games.js), ảnh quân ở img/thu
+  js/games10.js   Bàn và quân Cờ Thú (khung bàn cờ chung `chessTable` ở games.js), ảnh quân ở img/thu (hình thú từ game-icons.net, CC BY 3.0, giữ dòng ghi nguồn trong luật chơi)
   js/app.js       Sảnh, phòng, kết nối
 test/             node --test
 ```

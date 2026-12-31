@@ -1,4 +1,4 @@
-/* Cờ thú: bàn cờ và tượng thú dựng 3D sẵn (img/thu). Khung bàn cờ, đồng hồ, đi lại… dùng chung với cờ tướng (chessTable ở games.js). */
+/* Cờ thú: bàn gỗ và quân sơn mài dựng 3D sẵn (img/thu). Khung bàn cờ, đồng hồ, đi lại… dùng chung với cờ tướng (chessTable ở games.js). */
 (function () {
   const { chessTable } = window.GameUI;
   const NAME = { E: 'Voi', L: 'Sư tử', T: 'Hổ', P: 'Báo', W: 'Sói', D: 'Chó', C: 'Mèo', R: 'Chuột' };
@@ -17,7 +17,8 @@
     <li><b>Chuột ăn được Voi</b>, còn Voi không ăn được Chuột.</li>
     <li>Chỉ Chuột xuống sông. <b>Sư tử và Hổ nhảy qua sông</b>, có Chuột chắn giữa thì không nhảy được. Dưới nước và trên bờ không ăn nhau.</li>
     <li>Vào <b>bẫy</b> cạnh hang địch thì sức còn 0, quân nào của địch cũng ăn được.</li>
-    <li><b>Vào hang địch</b> hoặc ăn hết quân là thắng. Một thế cờ lặp lại 3 lần là hòa.</li></ul>`;
+    <li><b>Vào hang địch</b> hoặc ăn hết quân là thắng. Một thế cờ lặp lại 3 lần là hòa.</li></ul>
+    <p class="ct-src">Hình thú: <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a> (Lorc, Delapouite và các tác giả khác), <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, đã chỉnh sửa.</p>`;
   const help = () => `<details class="ct-help"><summary>Luật chơi và thứ tự quân</summary>${ranks()}${RULES}</details>`;
 
   const SKIN = {

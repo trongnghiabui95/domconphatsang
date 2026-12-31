@@ -1402,13 +1402,12 @@ body.rd-full .mascot, body.rd-full .lantern, body.rd-full #petals { display: non
 .xq-wrap.ct.wait { width: min(100% - 14px, 300px); }
 .xq.ct { aspect-ratio: 7 / 9; }
 .xq.ct .xq-bg img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 12px; }
-/* Quân là ảnh tượng thú; ::before là đĩa màu của mỗi bên, kèm bóng đổ và vòng sáng */
+/* Quân là ảnh đĩa sơn mài; ::before chỉ lo bóng đổ và vòng sáng */
 .xq.ct .pc { width: 14.28%; border-radius: 0; background: none; box-shadow: none; --ring: transparent; }
-.xq.ct .pc::before { content: ""; position: absolute; inset: 4%; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #ff8d8d, #dc1f3a 72%); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .85), 0 3px 0 #8e0d22, 0 5px 7px 1px rgba(12, 40, 10, .5), 0 0 0 4px var(--ring), 0 0 16px 5px var(--ring); }
-.xq.ct .pc.b::before { background: radial-gradient(circle at 50% 35%, #8fc0ff, #1f5fe0 72%); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .85), 0 3px 0 #123a9a, 0 5px 7px 1px rgba(12, 40, 10, .5), 0 0 0 4px var(--ring), 0 0 16px 5px var(--ring); }
-.xq.ct .pc img { position: absolute; left: -5%; top: -11%; width: 110%; height: 110%; max-width: none; pointer-events: none; }
-.xq.ct .pc b { position: absolute; right: 1%; bottom: 0; width: 34%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid #fff; color: #fff; background: #96102a; font: 800 11px/1 "Baloo 2", sans-serif; font-size: 3.2cqw; }
-.xq.ct .pc.b b { background: #123a9a; } .xq.ct .pc b.weak { background: #3a3a3a; }
+.xq.ct .pc::before { content: ""; position: absolute; inset: 5% 4% 3%; border-radius: 50%; box-shadow: 0 4px 6px 1px rgba(10, 4, 0, .6), 0 0 0 4px var(--ring), 0 0 16px 5px var(--ring); }
+.xq.ct .pc img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
+.xq.ct .pc b { position: absolute; right: 1%; bottom: 0; width: 34%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid #e8b552; color: #ffe6a8; background: #5a0a10; font: 800 11px/1 "Baloo 2", sans-serif; font-size: 3.2cqw; }
+.xq.ct .pc.b b { background: #0a2340; } .xq.ct .pc b.weak { background: #3a3a3a; }
 .xq.ct .pc.sel { box-shadow: none; --ring: var(--firefly); transform: translate(-50%, -58%) scale(1.1); }
 .xq.ct .pc.sliding { animation-name: ctSlide; }
 @keyframes ctSlide { 0%, 60% { z-index: 5; transform: translate(-50%, -62%) scale(1.14); } 100% { z-index: 5; } }
@@ -1429,6 +1428,7 @@ body.rd-full .mascot, body.rd-full .lantern, body.rd-full #petals { display: non
 .ct-ranks b { display: block; color: var(--gold); font-size: 16px; line-height: 1.1; } .ct-ranks small { font-size: 12px; white-space: nowrap; }
 .ct-rules { margin: 12px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.55; } .ct-rules b { color: var(--gold); }
 .ct-intro { max-width: 560px; margin: 18px auto 0; }
+.ct-src { margin: 8px 0 0; font-size: 12px; opacity: .75; } .ct-src a { color: inherit; }
 .ct-help { margin-top: 12px; border-top: 1px solid rgba(255, 255, 255, .15); padding-top: 4px; } .ct-help summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-weight: 700; color: var(--gold); }
 .ct-help summary::before { content: "▸"; margin-right: 8px; } .ct-help[open] summary::before { content: "▾"; }
 .ct-help .ct-ranks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
