@@ -1401,30 +1401,35 @@ body.rd-full .mascot, body.rd-full .lantern, body.rd-full #petals { display: non
 .xq-wrap.ct { width: min(100% - 14px, 480px, max(290px, calc((100vh - 330px) * .78))); }
 .xq-wrap.ct.wait { width: min(100% - 14px, 300px); }
 .xq.ct { aspect-ratio: 7 / 9; }
-.xq.ct .pc { width: 12.9%; border: solid; border-width: 3px; border-width: .75cqw; box-shadow: 0 4px 0 var(--rim), 0 7px 10px rgba(0, 0, 0, .45); }
-.xq.ct .pc.r { --rim: #8e0d22; border-color: #e0243d; background: radial-gradient(circle at 38% 28%, #fff3ec 0 25%, #ffcdbd 80%); } .xq.ct .pc.b { --rim: #123c92; border-color: #2a6be6; background: radial-gradient(circle at 38% 28%, #f2f8ff 0 25%, #bcd6ff 80%); }
-.xq.ct .pc img { width: 104%; height: 104%; max-width: none; display: block; pointer-events: none; }
-.xq.ct .pc b { position: absolute; right: -9%; bottom: -9%; width: 40%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid #fff; color: #fff; background: var(--rim); font: 800 11px/1 "Baloo 2", sans-serif; font-size: 3.3cqw; }
-.xq.ct .pc b.weak { background: #3a3a3a; }
-.xq.ct .pc.sel { box-shadow: 0 10px 0 var(--rim), 0 0 0 4px var(--firefly), 0 0 24px var(--firefly); }
-.xq.ct .pc.lastTo { box-shadow: 0 4px 0 var(--rim), 0 0 0 3px #ffe14d, 0 0 16px rgba(255, 225, 77, .8); }
-.xq.ct .pc.checked { animation: ctAlarm .7s ease-in-out infinite alternate; }
-@keyframes ctAlarm { to { box-shadow: 0 4px 0 var(--rim), 0 0 0 5px #ff2d4a, 0 0 28px #ff2d4a; } }
+.xq.ct .xq-bg img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 12px; }
+/* Quân là ảnh tượng thú; ::before là đĩa màu của mỗi bên, kèm bóng đổ và vòng sáng */
+.xq.ct .pc { width: 14.28%; border-radius: 0; background: none; box-shadow: none; --ring: transparent; }
+.xq.ct .pc::before { content: ""; position: absolute; inset: 4%; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #ff8d8d, #dc1f3a 72%); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .85), 0 3px 0 #8e0d22, 0 5px 7px 1px rgba(12, 40, 10, .5), 0 0 0 4px var(--ring), 0 0 16px 5px var(--ring); }
+.xq.ct .pc.b::before { background: radial-gradient(circle at 50% 35%, #8fc0ff, #1f5fe0 72%); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .85), 0 3px 0 #123a9a, 0 5px 7px 1px rgba(12, 40, 10, .5), 0 0 0 4px var(--ring), 0 0 16px 5px var(--ring); }
+.xq.ct .pc img { position: absolute; left: -5%; top: -11%; width: 110%; height: 110%; max-width: none; pointer-events: none; }
+.xq.ct .pc b { position: absolute; right: 1%; bottom: 0; width: 34%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid #fff; color: #fff; background: #96102a; font: 800 11px/1 "Baloo 2", sans-serif; font-size: 3.2cqw; }
+.xq.ct .pc.b b { background: #123a9a; } .xq.ct .pc b.weak { background: #3a3a3a; }
+.xq.ct .pc.sel { box-shadow: none; --ring: var(--firefly); transform: translate(-50%, -58%) scale(1.1); }
+.xq.ct .pc.sliding { animation-name: ctSlide; }
+@keyframes ctSlide { 0%, 60% { z-index: 5; transform: translate(-50%, -62%) scale(1.14); } 100% { z-index: 5; } }
+.xq.ct .pc.lastTo { box-shadow: none; --ring: #ffe14d; }
+.xq.ct .pc.checked { animation: none; --ring: #ff2d4a; } .xq.ct .pc.checked::before { animation: ctAlarm .6s ease-in-out infinite alternate; }
+@keyframes ctAlarm { to { box-shadow: 0 0 0 6px #ff2d4a, 0 0 26px 10px #ff2d4a; } }
 .xq.ct .xq-from { width: 11%; border-color: #ffe14d; }
 .xq.ct .dot { width: 5.6%; background: #fff; box-shadow: 0 0 0 3px #1c7a35, 0 0 10px rgba(0, 0, 0, .4); }
 .xq.ct .dot::before { content: ""; position: absolute; inset: -70%; border-radius: 50%; } /* vùng bấm rộng hơn chấm */
 .xq.ct .dot.cap { width: 14%; background: transparent; box-shadow: 0 0 14px rgba(232, 40, 60, .8); }
 .ct .xq-ping { width: 14%; }
 .xq-plate .xq-dot:empty { background: #e0243d; border-color: #fff; } .xq-plate .xq-dot.b:empty { background: #2a6be6; }
-.xq-caps .ct-cap { width: 26px; height: 26px; background: #fff6df; } .xq-caps .ct-cap.r { border: 2px solid #e0243d; } .xq-caps .ct-cap.b { border: 2px solid #2a6be6; }
+.xq-caps .ct-cap { width: 30px; height: 30px; background: none; border: 0; }
 .ct-cap img { width: 100%; height: 100%; display: block; }
 .ct-ranks { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; text-align: center; }
 .ct-ranks span { position: relative; display: block; font-size: 13px; }
-.ct-ranks img { width: 100%; max-width: 58px; height: auto; display: block; margin: 0 auto; }
+.ct-ranks img { width: 100%; max-width: 72px; height: auto; display: block; margin: 0 auto; }
 .ct-ranks b { display: block; color: var(--gold); font-size: 16px; line-height: 1.1; } .ct-ranks small { font-size: 12px; white-space: nowrap; }
 .ct-rules { margin: 12px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.55; } .ct-rules b { color: var(--gold); }
 .ct-intro { max-width: 560px; margin: 18px auto 0; }
 .ct-help { margin-top: 12px; border-top: 1px solid rgba(255, 255, 255, .15); padding-top: 4px; } .ct-help summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-weight: 700; color: var(--gold); }
 .ct-help summary::before { content: "▸"; margin-right: 8px; } .ct-help[open] summary::before { content: "▾"; }
 .ct-help .ct-ranks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (max-width: 900px) { .xq-caps .ct-cap { width: 22px; height: 22px; } }
+@media (max-width: 900px) { .xq-caps .ct-cap { width: 25px; height: 25px; } }
